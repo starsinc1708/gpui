@@ -1,0 +1,75 @@
+name: Check Loom bind pose and scaled clip bounds
+on:
+  push:
+    branches: [validation/loom-rig-2452-2454-bbc247cc]
+permissions:
+  contents: read
+jobs:
+  rig:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/loom-rig-2452-2454-bbc247cc'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      BASE: bbc247ccec74edce5613b1c3aea526d4c6e92928
+      CANDIDATE: 3a33eaf789b1c4dec64419e1eaa0ba0308d9a973
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/Loom
+          ref: bbc247ccec74edce5613b1c3aea526d4c6e92928
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify the upstream and the exact reviewed inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE"
+          test "$(git rev-parse HEAD^{tree})" = 64570f1f9b9611d204ad3200571d72baa431c1e6
+          printf %s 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 | base64 -d | gzip -dc > "$RUNNER_TEMP/test.patch"
+          echo "8f8f45689ae9d308951070e701bb1644faa9ace353279311d1050a1a6f01dff4  $RUNNER_TEMP/test.patch" | sha256sum --check
+          printf %s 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 | base64 -d | gzip -dc > "$RUNNER_TEMP/product.patch"
+          echo "50d0e318ad2776d2ed781264db6ab4fef79800330a0118a8410e8a5395b1515d  $RUNNER_TEMP/product.patch" | sha256sum --check
+          printf %s H4sIAAAAAAACA62My23DMBAF76piG4hAkeIPCIw0kQKWy5VNRCINcmXA3UfHFJDDG2Dm8KQzA2aDKemslCLFPhrnk/Yu5pC2YNhYw1rzlqYndq4CKZFePRGTXzkTW7eYtJBBRqtdXslx1FGHCU95tA5DsI9SafEqwOdf+zoH9zHX1vm5v+d7kceZZmrHDRYfgzLBBgUfyio1XfUoIvxff9P3YBg/pdZS7yAd69haPwZchFKLFNzhxV0K8QCs+Vo5UDjD0TLvkNpZ85h+ARKsfg5DAQAA | base64 -d | gzip -dc > "$RUNNER_TEMP/candidate.commit"
+          echo "0bf736ede68cd14ff23ae69ab04d31835bf41d3a6c3e35567910ac30ef044325  $RUNNER_TEMP/candidate.commit" | sha256sum --check
+          printf %s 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 | base64 -d | gzip -dc > "$RUNNER_TEMP/check.py"
+          echo "aa0f21fc10f8ef748da5bc29bfda425b3c78bc876f4bb21e45f4383d3cb4f747  $RUNNER_TEMP/check.py" | sha256sum --check
+          python3 -m py_compile "$RUNNER_TEMP/check.py"
+          test "$(git hash-object -t commit "$RUNNER_TEMP/candidate.commit")" = "$CANDIDATE"
+      - name: Import official signing keys as in the repository Linux workflow
+        run: set -o pipefail; curl --fail --silent --show-error --location --compressed https://www.swift.org/keys/all-keys.asc | gpg --batch --import -
+      - uses: swift-actions/setup-swift@364295d9c23900ce04d4e5cc708387921b4e50f9
+        with:
+          swift-version: '6.2.3'
+          skip-verify-signature: false
+      - name: Check official Swift and clean original ModelRig controls
+        run: |
+          set -euo pipefail
+          swift --version | tee "$RUNNER_TEMP/swift-version.log"
+          grep -Ei 'Swift version 6[.]2[.]3([ (]|$)' "$RUNNER_TEMP/swift-version.log"
+          grep -F 'x86_64-unknown-linux-gnu' "$RUNNER_TEMP/swift-version.log"
+          python3 "$RUNNER_TEMP/check.py" rig-base
+      - name: Run every discovered clean Linux Swift test in bounded shards
+        run: python3 "$RUNNER_TEMP/check.py" stock-base
+      - name: Prove the exact regression outcomes against the unmodified product
+        run: |
+          set -euo pipefail
+          git apply --index "$RUNNER_TEMP/test.patch"
+          test "$(git write-tree)" = 54ae5197065fce98e002be9ff84bc780592a0663
+          test "$(git diff --cached --name-only)" = Tests/Loom3DPortableTests/ModelRigTests.swift
+          python3 "$RUNNER_TEMP/check.py" rig-red
+      - name: Materialize reviewed production commit without a workflow in its tree
+        run: |
+          set -euo pipefail
+          git restore --source="$BASE" --staged --worktree -- Tests/Loom3DPortableTests/ModelRigTests.swift
+          git apply --index "$RUNNER_TEMP/product.patch"
+          test "$(git write-tree)" = ad3abb2d000c0e79367b2769d8bf83e353e22efb
+          obj=$(git hash-object -w -t commit "$RUNNER_TEMP/candidate.commit")
+          test "$obj" = "$CANDIDATE"; test "$(git rev-parse "$obj^")" = "$BASE"; test "$(git rev-parse "$obj^{tree}")" = ad3abb2d000c0e79367b2769d8bf83e353e22efb
+          git checkout --detach "$obj"
+          test -z "$(git status --porcelain)"
+          git diff "$BASE" --check
+          git diff --unified=0 "$BASE" HEAD | bash scripts/unsafe-diff.sh -
+      - name: Prove the exact candidate fixes the issue cases and preserves the controls
+        run: python3 "$RUNNER_TEMP/check.py" rig-green
+      - name: Complete native Linux portable suite and compare candidate versus clean base
+        run: python3 "$RUNNER_TEMP/check.py" stock-candidate
