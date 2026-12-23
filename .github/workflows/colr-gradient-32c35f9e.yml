@@ -1,0 +1,78 @@
+name: Measure COLRv1 gradient samples on unchanged GPUI
+on:
+  push:
+    branches: [validation/colr-gradient-32c35f9e]
+permissions:
+  contents: read
+jobs:
+  measure:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/colr-gradient-32c35f9e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out unchanged upstream
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: 32c35f9e6c18bb722b05553cb106724d9c4ac6f8
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Add only two pixel tests and verify the external pinned Noto font
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 32c35f9e6c18bb722b05553cb106724d9c4ac6f8
+          test "$(git rev-parse 'HEAD^{tree}')" = 900ddc91a7fdf41bb4ddef2dd5e53f47cee141bc
+          test -z "$(git status --porcelain)"
+          echo 'H4sIAAAAAAACA51VXXPaOBR951fcsDNEXsDY5qPEjZsw2SxlJglMtnliGY9iy6BdY7myHGAz/Pde2WxKINtt6wfLtq6Oju4957rZbAJtBZIqlrXmac59yZKQSSb9Fb62Mhm0UsoT5c8lTRemzCr1eh0ef2zJ5SU0e7bd6EBdD+0eXF5WYP+iWcak8tnnE8KkFNJUws+U5MmcGA2IhFxSdUKqgYiFhHm8SRfAM3hm65QFioXbqmG8/4q4reyG5rZSr9T1c5RARpdpzHyq/EeasZgnjPAlnTMXaiM9NmDtAm87DdgUowHNDzDN+++hM4PnEkZfMVOARMCDvO24rpIbP5JiSdbQhALQTGMasCVLlBmzSBlmSZNUSwagP4KIyuAqEn8FLcXqCHoD9SNoJdIjZPoontgbuGV6T4imfX6EtOKhWkCtVmx9PL1gfL5QhzRFFGU4eECIXvbrf6DWdaoMnO4YyALyjP/D9pDKRSFVdFoCmuYOuI5ZN3UCUEmCGGaerFBOxCjXvtT1lynKUM1eihxyOk9ExvwgpbFWYMiRDIL42YKnKQv9iK9VLhkpynvPsjxW58T4cFjhghkerxS3HyyopCg1SU5vThtgd03jYu8crRaklrn2rAakNo49C58eJte3nm1ZlgkDhUsA919Cytcshg4sMB1cZRAgPyaBKlh7bYw9UMP8kSKLN7Rb46VoOw1oOvvVYSn6RsUJ+uVqfHPvDwe3t4Mdgrc7fYHrPeu7e7F9Uyt6bmrNTPqY+SGPImL3+wace9AupKJn7Rl4Hlgv7843o9tFtNPtNqB6NRncgEjp55zBkoepQMYuvMln/Dchxs+XXTL8kAjsJykTOoeLfD4v+sq36681qROvQteNMtdFnJAUbyx5ct0nKkl1OHkY+b+NBsO78R+fRlf+3fjTuGpcvFKGxopEop3yOw73LHLdhK1ITW9wFMlDjNPhphbcUgve1PfTP/NnO6KBsz01zADn2Rpdnwi4w5PB5Ho8ubmGjw/D4ehuWPbH6jH2K0WXBBqAOq1NZw3I7d5ew+Gh7sDYhDD1Fyh3p496P95412kOnKDF7vRLtasF2yl+p3Ns26TXxSbbfocdlicYgZ9sy+kUfikPDyMFMWdokCTjIXuFXpzOsc76faBJCCJXOgRoHENM9Q4x3TCZaYwMUin+Kv4QWEiRQqQ9zEWiWVhm56zdR6DuD1uub6PnOu++23Rafj/luDP7yHFfZx2rfTC77z/H7v6f/4oS7kz4r2W+z4TbyheHIakCOQgAAA==' | base64 -d | gzip -dc > "$RUNNER_TEMP/color-test.patch"
+          echo "3ffa075c16f3c182a2b1d1ca14533060ca47d3906c5dfd0e10f6e6470c5dc1e7  $RUNNER_TEMP/color-test.patch" | sha256sum -c -
+          git apply --index "$RUNNER_TEMP/color-test.patch"
+          git diff --cached --check
+          test "$(git write-tree)" = 5de21cecd0ecf35f323090fd66c9d2d0b3a2eed3
+          test "$(git diff --cached --numstat)" = "$(printf '32\t0\tcrates/gpui_renderer_wgpu/src/paint_graph.rs')"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 2 --max-time 90 https://raw.githubusercontent.com/googlefonts/color-fonts/e830e042b0e93fd5b0197a7fe9f0398f6d87f467/fonts/noto-glyf_colr_1.ttf -o "$RUNNER_TEMP/noto.ttf"
+          echo "fc1c3b581d01fcaed3283b9a12a04f784db0a22710e1c196dfb3a52696063fdc  $RUNNER_TEMP/noto.ttf" | sha256sum -c -
+      - uses: ./.github/actions/linux-deps
+      - name: Build stock crate and run positive controls and both measurements
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GPUI_DIAGNOSTIC_NOTO="$RUNNER_TEMP/noto.ttf"
+          cargo test --locked -p gpui_renderer_wgpu --lib --no-run
+          python3 - <<'PY'
+          import os, re, subprocess
+          from pathlib import Path
+          args = ['cargo','test','--locked','-p','gpui_renderer_wgpu','--lib']
+          def run(name):
+              p = subprocess.run(args + [name, '--', '--exact','--nocapture'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+              print(p.stdout,flush=True)
+              out = Path(os.environ['RUNNER_TEMP']) / (name.rsplit('::',1)[-1]+'.log'); out.write_text(p.stdout)
+              assert 'running 1 test' in p.stdout, (name,p.returncode)
+              return p
+          for control in ['paint_graph::tests::linear_gradient_is_cut_at_the_clip_box','paint_graph::tests::outline_in_an_outline_is_clipped','cosmic_text_system::tests::paint_graph_keeps_its_color_at_soft_edges']:
+              p=run(control)
+              assert p.returncode==0 and re.search(r'test result: ok\. 1 passed; 0 failed; 0 ignored;',p.stdout), control
+          def near(actual,expected):
+              return actual[3] == expected[3] and all(abs(x-y)<=3 for x,y in zip(actual[:3],expected[:3]))
+          samples=[('fixture','diagnose_cpal_gradient_in_shipped_fixture',[128,0,128,255],[188,0,188,255]),('noto','diagnose_cpal_gradient_in_real_noto_people_hugging',[160,199,211,255],[191,203,215,255])]
+          results=[]
+          for label,test,encoded,linear in samples:
+              p=run('paint_graph::tests::'+test)
+              m=re.search(r'COLR_GAMMA sample='+label+r' rgba=\[(\d+), (\d+), (\d+), (\d+)\]',p.stdout)
+              pixel=list(map(int,m.groups())) if m else None
+              if pixel and p.returncode==101 and near(pixel,encoded) and 'test result: FAILED. 0 passed; 1 failed; 0 ignored;' in p.stdout:
+                  result='encoded midpoint reproduced'
+              elif pixel and p.returncode==0 and near(pixel,linear) and 'test result: ok. 1 passed; 0 failed; 0 ignored;' in p.stdout:
+                  result='standard linear-light midpoint confirmed'
+              else:
+                  result='inconclusive'
+              print('COLR_RESULT',label,result,'actual',pixel,'encoded',encoded,'linear',linear,flush=True)
+              results.append(result)
+          assert 'inconclusive' not in results, results
+          PY
