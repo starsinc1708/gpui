@@ -1,0 +1,108 @@
+name: Verify cache replay after a scoped corner curve changes
+on:
+  push:
+    branches: [validation/cached-corners-green-3712f2b5]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/cached-corners-green-3712f2b5'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+      BASE: 3712f2b54c4425e70e8c8f3bdb3b794a0fd5dcbd
+      CANDIDATE: c17150eeec424dafe055ee6305abc711e2e97d1e
+      TEST: window::tests::cached_view_follows_a_paint_only_corner_curve
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: 3712f2b54c4425e70e8c8f3bdb3b794a0fd5dcbd
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Pin upstream and add only the shipping regression to the baseline
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE"
+          test "$(git rev-parse HEAD^{tree})" = 6dbc8dcc28439c9f5e0cbcbd88e145d25a53f33f
+          printf %s H4sIAAAAAAACA61YW2/iOBR+51d4ulIVREihUG6jrmYHabXPq9W+VFVkHIdaE+zUcUq6hf++PnYCCZCE7o4fWpMcn5u/8/k4AQtD1O+vmUL4jkisaHK3jlN2l0hyt2U8EFtPJmhV/66jJzRDZEhWdDKd0eFoOqbBnOBgMiGzMMD39B7Px3g6mJDVIPS8+9F8Suez2fjhfhhMVvh+MH14CIZ4OHkI8QjPR0M8xmMaouFgMBmPO/1+v8m3Tq/Xa/Tv2zfUH07Hw7k7QT07mc+RfroRAdJrVII+OqgY3a92vu+gTg8mvzyBzsUCJJ/to5AjgskLDfw3Rrd+KKJIbBMf+zFmXPmCR+8+EZJT6ZNUvlGHZAt0u0kV+ksr+S2Ol4IrmqmuNtwrDKcJRSaIxWJp1i5h6WLxsWSSpBGWLoJljKciTfZfO73j0ogqJKneBr1Tj+hPslhwunWWNIrsbNDVUVWkyQuLAi1LMi+NA23U2eE43pX9sYGaCB39zj19d244n3kkEpw6ZZPF2Ig3ina+i/zdJXUwCiUJVU4xX+t5F/XQ8JJOGATzN5w4l1/CMDaNWafrNoitRMqDxAUpZBHU5Gs5DbC7ikVU5+G7UWJTbxV6QrI14y5K2D/UiTNnNPC0hXzSrQurGDmWt0y9VHF1hMbOyrS6WlJnwfqa4sBpX2OybNEZsihyIFS3eLKKUr3fXS/3TeKAMYhypmNz23W3hb9vEwBn8hR7Geo9QmLHOrHXpbWUh9oIJQ3qAmyysq+Jvnv5sQfw8MNUW6+T0K4KH/N3n0Z0Q7m6JLivPtqXRPZnRAA4ukgaBbbOuOMF88DgXJMHDgLfptG5XNa/87+BQL6LzGqtIZHCDfP//xFIhd7gf4O6y+YN3fxXprEeFjxScAjJriaRg+/2hFmJzLk1z1w0a8e0jTiW1KIaJ74UQp3SUP4T4GYQVaY7kl1l4/Ogr+zfIdJP5aiWCM3fEgvmaYAcOKXAfnatGg4ABv+Z1dpUrpC2QOKtxsfOxOy/YU2+Z4mzQIYztCR1Gr0t5KIBIJlbHJOwE7q4uVAsfAfeS/lW4visKEIhkY8YRwPPG9X1B9YDXQvcdDxAGzXZso4UfJJ7V8ATXLsSKTlKIE86Ks3aEcXSacb1gQV8CAqyKyIhFwX//5FE+OoKTpRkMTRE1pH2A9CzjY6u9lDiDb1iQUIov0YOTrXkCjmmqKw7cyqC+mgE0d3rVZ0GjFdvhcmPtQTK8RIRMU1uGgSQXnR7q1+XD1VPidiPaKi8AfpVw6rdxP4arzcavODywZjZ6jaeg/0MmUyU3kq7px5g2Ol6NIspUc6NCYoGpgG5aVOHk4RK9cXJVWF9ytsa3hXnz6M119oPGqkGJmtY3tLqPR1qwKl0Pi46e5E3fc/uVZSdsI1uJnR1QwYtzKEiGxbX7GvdftdxFAwWGvKBBA/q7x0qlfzIVpW7xyWlp7xd/RljzsgX5yblRBPZWmPEnuf5Vv+gMdycXlN9H2R8jUxCkgqE9ifU7zDOFMORC7UTAJEagju0aSVxizSfvn45LnoqXSPz2XPNmqpe99Ty6Znk5BFCzlap5oejb4f7ao2lw8qno2i7f7kZ687ptfAsjqMP7gVXP52CfKExWyzWe28/GlS/FaCGbwWMv1CpWTfwRYwJU+9N3wgOqNLUkRKFlqZF/Oj8C6umPra9EQAA | base64 -d | gzip -dc > "$RUNNER_TEMP/test.patch"
+          test "$(sha256sum "$RUNNER_TEMP/test.patch" | cut -d' ' -f1)" = 9731c622543b0e57731040d3e73fdee946eb09acfd10d25550bc8d13cc0ed6f5
+          printf %s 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 | base64 -d | gzip -dc > "$RUNNER_TEMP/product.patch"
+          test "$(sha256sum "$RUNNER_TEMP/product.patch" | cut -d' ' -f1)" = ffbaf36f19711b4ffb9c172d03faa585b5b7b3e7fd1c81c1686182006ea8631c
+          printf %s H4sIAAAAAAACA4WOS2rEMBBE9z5FXyBBf1lhCIHcIDeQulsjLUYysjzO8eNA9lkVFLxXNQczJKFDkN4pm1gklV1QKRtLyXnizEpJWp3LtGxxcJugvVRZJWvQGGXZC15xzTpR0skHE0UmS5hoiccsfcBnJ/6GG/7GR9+4xfqK/fEO0odVaGlNgBdhhViu9lHn5P8ZJ9Ufs9y3o77BF9OIJ2DEwgTPyucOZ+EGEbZYr9c7XhrAEtudd5iF6wDso11jeIwnLz9XCmmYDAEAAA== | base64 -d | gzip -dc > "$RUNNER_TEMP/commit"
+          test "$(sha256sum "$RUNNER_TEMP/commit" | cut -d' ' -f1)" = 6e1e033252731c003c8ec3a45401494506d2eee7134ed0b374e33e76d8969a01
+          git apply --index "$RUNNER_TEMP/test.patch"
+          test "$(git write-tree)" = d87d19d0644e1c77e2eb87f23d3c26e6fe8a1235
+          test "$(git diff --cached --name-only)" = crates/gpui/src/window.rs
+      - uses: ./.github/actions/linux-deps
+      - name: Baseline fails at stale inherited curve, not quad count or compilation
+        run: |
+          set -euo pipefail
+          rc=0; cargo test --locked -p gpui --lib "$TEST" -- --exact > "$RUNNER_TEMP/baseline.log" 2>&1 || rc=$?
+          tail -70 "$RUNNER_TEMP/baseline.log"
+          test "$rc" = 101
+          grep -Fxq "test $TEST ... FAILED" "$RUNNER_TEMP/baseline.log"
+          grep -Fq 'left: [Circular, Circular]' "$RUNNER_TEMP/baseline.log"
+          grep -Fq 'right: [Continuous, Circular]' "$RUNNER_TEMP/baseline.log"
+      - name: Materialize exact reviewed candidate without changing any baseline
+        id: candidate
+        run: |
+          set -euo pipefail
+          git restore --source="$BASE" --staged --worktree crates/gpui/src/window.rs
+          git apply --index "$RUNNER_TEMP/product.patch"
+          test "$(git write-tree)" = b039917625be0b2f692bf45db67defe221d866fd
+          obj=$(git hash-object -w -t commit "$RUNNER_TEMP/commit")
+          test "$obj" = "$CANDIDATE"
+          test "$(git rev-parse "$obj^")" = "$BASE"
+          test "$(git rev-parse "$obj^{tree}")" = b039917625be0b2f692bf45db67defe221d866fd
+          git checkout --detach "$obj"
+          test -z "$(git status --porcelain)"
+          git diff "$BASE" --check
+          ./script/release-notes check
+          rustfmt --edition 2024 --config skip_children=true --check crates/gpui/src/window.rs crates/gpui/src/window/replay.rs
+      - name: Focused replay, opacity and corner-scope controls
+        run: |
+          set -euo pipefail
+          for name in "$TEST" window::tests::corner_curve_applies_inside_its_scope window::tests::cached_view_follows_inherited_opacity window::tests::cached_deferred_draw_follows_inherited_opacity window::tests::cached_view_replay_after_hidden_ancestor; do
+            cargo test --locked -p gpui --lib "$name" -- --exact 2>&1 | tee "$RUNNER_TEMP/one.log"
+            grep -Fxq "test $name ... ok" "$RUNNER_TEMP/one.log"
+          done
+      - name: Complete native GPUI library test suite
+        run: cargo test --locked -p gpui --lib
+      - name: Check that the cached outline matches the real X11 reference before any forced refresh
+        if: ${{ !cancelled() && steps.candidate.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          mkdir -p crates/gpui/examples/corner_scope_fixture
+          printf %s H4sIAAAAAAACA7VVyW7bMBC96yumPhRUoRJOWrSBnAQI3KDNrYhT5CjIEmUToEmBomy5sf+93GwtznYpoYPIeRy+eTND1hWBRVnTOH4KQI+bsoxgKrgijTI/khM5reWaRHDLFVXbCO64EreMrAjXiHvCcyIjmKktI/ekoNwbHinPxSaCLOXrtIogp+vInlBKwuqcxPGnCMomArmYR8F+EgSZ4JWC2d2P2xiKL+dwBWfnF1gbKiXrTMEDZWQS0FXJ/KlQCGlXwXEvOEhrQB9XtYKKsCKCJAY7O/A5zH2MlzONug7h8zVYz53gvFczNHkU4or+JahskKEYhliKWh+Wm5Wv51gvzBdIB4PGTWFHGNr9+2AfBGU9Bx/GvRAH1241XZAY6gunTpZmS5LHXuxLE921swiZU57K7dCmvTtN+n61GJxsUNb4eHVibZQm3k5kg6kZntE46q0eiGUNNn53yc5KH/ZRLcmXcftWFk2y2qQqWyKlMYPIjkfOhWBRK9RryWJEQWbKVVcPLdweuLqCcSfGTlHH8ZTKrGapdJyAsIq8CNUVQ3kt6sqBJz5hpr7RcctK6MN3c1Mbuuo3hy5odgOVDVOTF+L5W74u4gHSDCMPdlY0aLU4zkmR1kydVGh44sYMTLVqScq3iT8a9XEnIvQ4vLV50pt6ENY9X6Z6a5JWidR1ipw+WEi6oDwCPzX07Qko7EoXPuu0rafoBfE78r6WCWfBG6qWSWYTntgSQpm793YOsGujMaGgDr8hwVJqAOMf0ImGo5+//9wls8ebh+kveLLluYen4TeKTjZ2igNG7m90TBWMan5cO92rL9M4LqRY9WXHTfh+7PY9WJu/Dc3V8t3oJaGLpXoG7rNSZSkjSZFmSshBrXVU90E7O07nlWC1Ih6PlShNU5x9w74lMCOFMktdVbW5FfTsu5kd4P22am/c9hXqXL7/+RXqSYD1W5oquibDdcM4KWrGhobjGzW2Y3BH4GxJWY78nWyo+0sHZ0xwYtpSP2K6J6zJlu/bHg5vQuujSLXKzzgxb8I/zSCr75EIAAA= | base64 -d | gzip -dc > "crates/gpui/examples/corner_scope_fixture/mod.rs"
+          test "$(sha256sum "crates/gpui/examples/corner_scope_fixture/mod.rs" | cut -d' ' -f1)" = b3703408da6b1941bf304594b69c390fa7fe85941e8831a6e3d925163254de0b
+          printf %s H4sIAAAAAAACA41U227bMAx9z1dofRjkIRBa7IJBXQb0MhQFhrZoMexRUGw60WZLhiTH7pr8+2jLTp02ScOHRDKlQ/LwULlJSGysBitcbAoQqap9aeF0VDrY6uH83hgf/LOiVJw/nRXFmJybUiduTC6M9lD7MfmtdGKq/nPY3RZeGY3bwkJWJgj2Adf1mDj1D1bPoKLIpE+NzTmXRZGpWDb3gt/5BGMW0s85v8Pf8zIdE69yBLssbXsQkUapJrlUmkbkaUTQBjg0YrbUdBnXnLzPS0+wgGV3rLEMPCY00zIjE9KF4Dy1JqdtcNALzhfSCuPo0dXdr2txcXt/8+NePFxf3Zz9PIpYqSsrCxpFpxug05YMBA2scB4DkmUhoTdGQ2CBFjX9+OWYRQ0x9OQrrnAZ1wOouGbYEC2qllO6/t7YBs+DmnoLd0TIhJMHkwMddorzsMOcwhmM/grEK5/BVFpO2rxf+Rm7hFSWmec8CQsabRxabd7JzQLIMqTW1LrcmThz4Lu6RZtFaECnVNIqlUylg0xpOBpwNuBOQzXofafXb42qv28L3N1yhay0QEH1aUr3qOMudT9XblfivaGcUbtyBkRpcsLY5POew71iLMjkEQUT5Mj+GEygBWHeCOet0rMNlW2zaq4yIO9aKAa1ct6tp2KfYdFTGf+d2UYHAmqIS2/si07uMtZMpKX9RIbxEbnKMuXop+PoQBRZSeX3l7fa6206w8oikR5ojA/N0mKf32pVb81ZFno2Cb07PYQ1bbxKH+kbbVntp2D9huxHUWknqsmEfD6sqR0b63kTy364LKQW3BwVdWD03dxv9+yomSXgZTzfFa0ZTc6bscVncPQG5uBpeXZ0AYREIWdmJsBa+vJJlbFXi4YYb0voXCv8X43+A5T1LWAlBwAA | base64 -d | gzip -dc > "crates/gpui/examples/hello_world.rs"
+          test "$(sha256sum "crates/gpui/examples/hello_world.rs" | cut -d' ' -f1)" = 77933e555663ee8712de86b9540b2146cd1c5982b7aea7cb3096313f96dcfbb5
+          printf %s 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 | base64 -d | gzip -dc > "$RUNNER_TEMP/curve-check.py"
+          test "$(sha256sum "$RUNNER_TEMP/curve-check.py" | cut -d' ' -f1)" = 14095b7037d2029ade04bac9036c0d8236cbac6c37129843bc5feba4758f476b
+          git add crates/gpui/examples/corner_scope_fixture/mod.rs crates/gpui/examples/hello_world.rs
+          test "$(git write-tree)" = f123b158f3e5f08faacdf2c07ad69c556d2d5e1a
+          sudo apt-get install -y --no-install-recommends dbus-daemon openbox xvfb xauth python3-xlib python3-pil jq
+          cargo build --locked -p gpui --example hello_world --message-format=json-render-diagnostics > "$RUNNER_TEMP/example.jsonl"
+          exe=$(jq -r 'select(.reason=="compiler-artifact" and .target.name=="hello_world" and (.target.kind|index("example")) and .executable!=null)|.executable' "$RUNNER_TEMP/example.jsonl")
+          test -x "$exe"; unset DISPLAY WAYLAND_SOCKET WAYLAND_DISPLAY SWAYSOCK
+          timeout 110s dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24 -dpi 96 -nolisten tcp -noreset' /usr/bin/python3 -u "$RUNNER_TEMP/curve-check.py" "$exe"
+      - name: Existing cached-versus-uncached visual catalog invariant
+        if: ${{ !cancelled() && steps.candidate.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          git restore --source=HEAD --staged --worktree crates/gpui/examples
+          test "$(git write-tree)" = b039917625be0b2f692bf45db67defe221d866fd
+          bash crates/gpui_visual_tests/fonts/fetch-cjk-font.sh
+          mkdir -p "$RUNNER_TEMP/graphics-runtime"; chmod 700 "$RUNNER_TEMP/graphics-runtime"
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/graphics-runtime"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export WGPU_BACKEND=vulkan
+          cargo test --locked -p gpui_visual_tests --test invariants cached_views_paint_like_uncached_views -- --exact 2>&1 | tee "$RUNNER_TEMP/invariant.log"
+          grep -Fxq 'test cached_views_paint_like_uncached_views ... ok' "$RUNNER_TEMP/invariant.log"
