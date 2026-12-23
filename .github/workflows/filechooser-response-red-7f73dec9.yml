@@ -1,0 +1,51 @@
+name: Reproduce FileChooser errors through the XDG desktop portal
+on:
+  push:
+    branches: [validation/filechooser-response-red-7f73dec9]
+permissions:
+  contents: read
+jobs:
+  filechooser:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/filechooser-response-red-7f73dec9'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: 7f73dec971bfbb0be7742f8819d113a6368c4b44
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Pin unchanged product and overlay only the example
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 7f73dec971bfbb0be7742f8819d113a6368c4b44
+          test "$(git rev-parse HEAD^{tree})" = 4966e5e4cd7ddbdc228fd766db3db29f9184e851
+          printf %s H4sIAAAAAAACA71VwY7bNhC96ysmOhQUoKjoVVsvkG7c1mixNrxIeygCgZHGMRGJYkjKVrHSv3dISRvbsdfboq0OlmgOZ97MezNsDMJH1Yg0fQyAnjdKxe7nrpYWWwvcQBbDuIphIW09L7FCSYsVt9uVritll8qKWpoY1igL1DH8LmRR76f3tO0jFGIXB/1N0FBkY4s0VeSGwjtvg88fmg3tB8bqJrdwt61rg/otVjX9KSpVjlFgU+vDXRgy2EjQfp99UzUWDJabGLIU/GrCNa3HxL5/IKvbCF7fgg9wkObodUTOIr/qgz4IKFDFhWTRaOLKmKmSW8JVpSlXqhQ5d5mzKNGNZF3ejmGpwN2B4xIt7D0ymEHeJrVCmQ1/sKMKpmmBG96UlkUxdERM3nbugMQ967LusBpRdPPknyyM4nvJuPlT5lDVO4TOHf0CYYKRPeEYPhK+58Im2CrMLQsdMrBbBEmJkRdsOdULR+PwIObk0HL9kV6zidk03ZBkmGce5S5Nd1xntWHhT6t3i+zu5+XyYb7Oflz8Og+jp7AWjYWNKDGMTkI4DexQfwAh4Y9wuZrfhzGED29+m4fvT9KbzI1FNZiTNsi9O5BzmWPpvj7w/BPJ5zVqXeuzPqbMNBpigjITmwHCbAYDgguHRioaVXCLrOPHIjj3kEmifIdlhDxznWLYV213xYnPm2pnUqCOwviqcSE0laXWwh3Z8NK84ExFpRCkhBcfGNJK4b6WV6z7KPgHW4NwL29P0nKyI/SkrwJLkrQGLsHLfOA3fCZExRXrPCnXiPRGo333Ar64oTa2GX5+xVRSonT9/h2pc1AsFkBVg3frxWnHnY2dCBpnmbA0EiMaFS1Nj6SRe01oon+58j0gsf9f6Z/GnO8BdjXnYeokitNV8CXdrNa+e9LUDczwW1spGijXtfpQV8jCfFuLHBPbkiaeP/N/CxYMp1n8rF77m4tzzFhuG0NzrOI2305j7TIxy0/MF8QxEUUwu71G4oGW/R0/kHNFuU9SDy8X8zmIbq54cKGkr/AyYXOtmR/2L0gFlaZeKuWr8bpaLe5+odtqvl4v1/DoLoEeHt390qfw6J321zo0HC6av5nkBTrPwjsG5l6O77PAjoMdr86n/nZ5Pwcj2lNvp33uOvlzI6gXDwwPuiEp0PJ8y8bdnt598Bff7joinQoAAA== | base64 -d | gzip -dc > "crates/gpui/examples/hello_world.rs"
+          test "$(sha256sum "crates/gpui/examples/hello_world.rs" | cut -d' ' -f1)" = 263bffc25436f521e8910a8e0d24639e3c36b757b2bf7005cdaa9d3e91e890e5
+          printf %s H4sIAAAAAAACA7VVW2/bNhR+168g+CRhGtN2e+ogoKqjpMay2LCTAoVhCJR0bLOlSY2kjAWB//sOJdmRHbcvW/UkHp7Ldy7fIaV0pJUzWkqoSAX2m9M1EdtawhaU405o9QdxGyB1U0hRklobxyWxYHaiBCJse/lYNMo1pBCKmydGKQ3QBWoSbYOV0VtSc7eRoiC9eIrHg0pVNHb4z3rfnWEr2XKhpNY1Ww98XH9s7O1feHOHN53yWjADtbbCafN00Lu9E0UQiBVHuAmh2qzZygD0uTKfK+uyYjdCwmijNSKggYfsDa7Q4mpgcdUpX/VHGpwACS24nNu8ghVvpEseTANRgEmgqzaXOViLRUWbMAqCUnJrSR8zHKbPJsVXKF30PiD4oTuS50IJl+cYQq56uf/8kZUaO4Axnulkmt3T9+RNTOg8/Zz53/2LblNjnIgdfWHEuO0OgvEKH04wbMFtdNXhms7Q8+xhnM3z8U06ymIiVG7FWnHXGEiopTHRjRuK+LPd7Wl0zOAWXCpliz8mim9hkIUBtFGIfwfGFwhxt2Efx8r99i78PdoTsWqNSJKQrp0gLZDn/X9GfgH67hT2ADOWy+j6NfK2DX2GbW4Lr7cMjm4M2ForC70vzLMYdtFBjf0LKd5i3xERLbkqQfq/gpffQFW/gjHa0Gjx0vKFd7NcXhiG7ob8kpC3x9vaCOVC+jEd/ZndX+ejdJ7RDkncAojJSjZ200/twQrr3qFLzpG8wG8LwQX2oy05/FNC7ZeHZZ4e2eEY0tvp4zifzsaf04csH32aTObZLL9Jx3ePM4/FVy55RVLvg2U+JLvhSNKKXkbXV+wMVtef4TS9jeLufC1KDwu3Vvi8xxoMhmI3iNEYgb3xWyvUmJzaCaPVosvlmMP4LqPLiCH5UT2Mgh/Ef3MpPkUzexj71Bj+FC5QtDyFRaMLOL9PgJYo5wOvrbUdN1/NfXPO2UkNyu/Ffmo3XFUSHfK6zkXlV4fBdyImTjgv1l3Tv8OOIwO6JfVTcc/5Dv5/3O1GRdyH9y857u4o6HbTyRvGcG7vURz+8Nk5yNZ1IxxYz330kbSrudK50i7/u4EGelqekXiWpddf6Clz/ZvHjk9SxEyjEOC/oHfjD+0HAAA= | base64 -d | gzip -dc > "$RUNNER_TEMP/chooser-impl.py"
+          test "$(sha256sum "$RUNNER_TEMP/chooser-impl.py" | cut -d' ' -f1)" = ada9bf5bdebf0d2765a464cfcdcd5c586dd7737a2e65bdbb6db05205e35b6e7f
+          printf %s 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 | base64 -d | gzip -dc > "$RUNNER_TEMP/chooser-session.sh"
+          test "$(sha256sum "$RUNNER_TEMP/chooser-session.sh" | cut -d' ' -f1)" = 59e29b9db1574a3f7717732a09b99307bdbb6f9454717a28c7a10286931e1928
+          git add crates/gpui/examples/hello_world.rs
+          test "$(git diff --cached --name-only)" = crates/gpui/examples/hello_world.rs
+          test "$(git write-tree)" = 8a01a9a431c241cc0a4d69a0008bf810c9d9c022
+          git diff --cached --check
+      - uses: ./.github/actions/linux-deps
+      - name: Run real GPUI and desktop portal on a private X display and D-Bus
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends dbus-daemon dbus-bin xdg-desktop-portal libglib2.0-bin python3-dbus python3-gi xvfb xauth jq
+          dpkg-query -W xdg-desktop-portal
+          test "$(git write-tree)" = 8a01a9a431c241cc0a4d69a0008bf810c9d9c022
+          cargo build --locked -p gpui --example hello_world --message-format=json-render-diagnostics > "$RUNNER_TEMP/example.jsonl"
+          exe=$(jq -r 'select(.reason=="compiler-artifact" and .target.name=="hello_world" and (.target.kind|index("example")) and .executable!=null)|.executable' "$RUNNER_TEMP/example.jsonl")
+          test -x "$exe"; unset DISPLAY WAYLAND_SOCKET WAYLAND_DISPLAY SWAYSOCK
+          export XDG_RUNTIME_DIR; XDG_RUNTIME_DIR=$(mktemp -d "$RUNNER_TEMP/chooser-XXXXXX")
+          timeout 150s dbus-run-session -- xvfb-run -a -s '-screen 0 1024x768x24 -dpi 96 -nolisten tcp -noreset' bash "$RUNNER_TEMP/chooser-session.sh" "$exe"
