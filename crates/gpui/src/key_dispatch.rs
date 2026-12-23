@@ -1336,6 +1336,24 @@ mod tests {
         cx.simulate_modifiers_change(crate::Modifiers::default());
     }
 
+    #[crate::test]
+    fn empty_bindings_do_not_hide_the_shortcut_for_an_action(cx: &mut TestAppContext) {
+        cx.add_empty_window().update(|window, cx| {
+            let load = |keys| KeyBinding::load(keys, Box::new(TestAction), None, false, None, cx);
+            let valid = load("  ctrl-p  ").unwrap();
+            let space = load("space").unwrap();
+            assert_eq!(space.keystrokes()[0].key(), "space");
+            let label = valid.keystrokes()[0]
+                .display(cx.platform_info().os)
+                .to_string();
+            let invalid = ["", " \t "].map(load);
+            let rejected = invalid.iter().all(Result::is_err);
+            cx.bind_keys(std::iter::once(valid).chain(invalid.into_iter().flatten()));
+            assert_eq!(window.keystroke_text_for(&TestAction, cx), label);
+            assert!(rejected);
+        });
+    }
+
     #[test]
     fn test_keybinding_for_action_bounds() {
         let tree = test_dispatch_tree(vec![KeyBinding::new(

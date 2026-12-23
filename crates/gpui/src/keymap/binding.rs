@@ -76,7 +76,7 @@ impl KeyBinding {
         keyboard_mapper: &dyn PlatformKeyboardMapper,
         parse_keystroke: impl Fn(&'a str) -> std::result::Result<Keystroke, InvalidKeystrokeError>,
     ) -> std::result::Result<Self, InvalidKeystrokeError> {
-        let keystrokes: SmallVec<[KeybindingKeystroke; 2]> = keystrokes
+        let parsed: SmallVec<[KeybindingKeystroke; 2]> = keystrokes
             .split_whitespace()
             .map(|source| {
                 let keystroke = parse_keystroke(source)?;
@@ -88,8 +88,14 @@ impl KeyBinding {
             })
             .collect::<std::result::Result<_, _>>()?;
 
+        if parsed.is_empty() {
+            return Err(InvalidKeystrokeError {
+                keystroke: keystrokes.to_owned(),
+            });
+        }
+
         Ok(Self {
-            keystrokes,
+            keystrokes: parsed,
             action,
             context_predicate,
             meta: None,
