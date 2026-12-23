@@ -1,0 +1,73 @@
+name: Reproduce queued Linux clicks using their native clocks
+on:
+  push:
+    branches: [validation/linux-queued-click-time-32c35f9e]
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/linux-queued-click-time-32c35f9e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: 32c35f9e6c18bb722b05553cb106724d9c4ac6f8
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Pin stock GPUI; add only a socket regression
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 32c35f9e6c18bb722b05553cb106724d9c4ac6f8
+          test "$(git rev-parse HEAD^{tree})" = 900ddc91a7fdf41bb4ddef2dd5e53f47cee141bc
+          echo 'H4sIAAAAAAACA61We2/iOBD/n0/h00mr5AghtNtu6+5WLZSTKu21iGVXKyFkuYnZRhfsbOxAVy3f/cZ2aHk43L4sRGzPwzPzmxm71Woh2o4Lqphsf8nLlOQZVVNRzEiW8vKhLYu4bWcL+i2jPGnHWcq4CgvZaDab6O5nhS8uUOvozeFxcIya5ntygi4uGkiPZQPZyZ9jUK0mjaZeTDniVKVzRkBL/C9JuWLFnGaSyLKY6/2vJStZQpJU5lTF956PHq2oHhlTKKaSSfQOjV+29fA6UUTKw4MAvT491RM/2GUI0FEUuQlvjnYJoAXjfy4/oxYyPJ1oL8/paYAON1kmZ5vGz0qFCibLTGkXPrEYY84Wnr/GBrFHnlS0UAFiPPFRyiufHzePXumzeIC6EcS5ZxYYx4JzFqsNzSuhRcoTsQCBCkmRM07sppM/plmmzR1W1g7ZtMeyzC5efPC3Za3KUHCAOS+V1xUPlnXLke1zzDeMM8HZjj16zMScoSej8wk5dBkenTzI8NSx6DGokv1aMwKOopTsSiy4x3z07nyfpB7W0DtRFGJBAArPD/NS3nueKkoG6IU2yWNRcuX79bqWP2bgx/wXzZtCwf0m+4ixo4ahZlu3GYyvqgrvzyEHh6YmME7YlMLEcxizpWzpu1JVMqpeEhuqSEEKhYuMaEKYJjoEhVAiFhnRqy0VlRybpcrbtUDrCHa3K+0Y9z+NSO9ycNm9fn89uu5/ILeD3u1V3yHyavws1KM5vUuzVH3DeCBMPwzhX3j+ZEvQ5W9uJZ5d3j1qFQQHBWyo5B1EKknBpk65ki8KmjtJOqaO7X0xN7CVxZTGDNyoekYUVlsA2C+iVrnoBq4iWuz6N6P+cB9onWBlKdwXxyfmRjh4Hf0fUKajpwHyVDoDSQOIb/r6ePeUVevv+EEdMdThz1P+hdAk8YARRU5muD3q9ADpO7RMNpcmL0kK8doGOWS8nLHCkWiOFrUfrv2QuWDrfhyNbm/qcbPYHaAmShGVyLwRLBLRQ6cTVYBMHJLbQC7r78b1XruToFRKVijCvv7hcNhK2qiGM6irJw8qgAeI+E/oLz31Q0j8DG5zjN/CdfuWnJ97LlTH9tqpuvvaYrI/P6sHib0cHOaQANkrAuyxE5dB61rXAlXre3Xqlh+OitBlBz9A7cAFUkXWv58nf4/y2tpYeQ5e28nqyYuqJy+FVpoxeMORe2ir6n71+jXBJGIKNSUJAE1yCIo0T97nc+C+38j4bqmU4B90ymL8ONACDMp8aA9IlmcvovAGlAp1Rzfkff/vEdaZD5lqkv6s8R8YJl5mNgwAAA==' | base64 -d | gzip -dc > "$RUNNER_TEMP/click.patch"
+          echo "4a76b07b710d96a6e37e571413756b0fd2ef033f2bc72066209960b663e4e8f7  $RUNNER_TEMP/click.patch" | sha256sum -c -
+          git apply --index "$RUNNER_TEMP/click.patch"
+          test "$(git write-tree)" = 2c085aec57122763be651ba44a87290a8d8bd2f4
+          git diff --cached --check
+      - uses: ./.github/actions/linux-deps
+      - name: Check stock controls and exact native socket RED across five intervals
+        run: |
+          set -euo pipefail
+          args=(--locked -p gpui_platform_linux --no-default-features --features wayland --lib)
+          for name in linux::platform::tests::consecutive_clicks_require_the_same_button_nearby_and_in_time linux::wayland::client::tests::a_release_has_the_click_count_of_its_own_press; do
+            cargo test "${args[@]}" "$name" -- --exact 2>&1 | tee "$RUNNER_TEMP/positive.log"
+            grep -Fxq "test $name ... ok" "$RUNNER_TEMP/positive.log"
+          done
+          name=linux::wayland::client::tests::native_click_intervals_survive_queued_dispatch
+          rc=0; cargo test "${args[@]}" "$name" -- --exact > "$RUNNER_TEMP/boundary.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/boundary.log"
+          test "$rc" = 101
+          grep -Fxq "test $name ... FAILED" "$RUNNER_TEMP/boundary.log"
+          grep -Fq 'left: [[1, 1, 2, 2], [1, 1, 2, 2], [1, 1, 2, 2], [1, 1, 2, 2], [1, 1, 2, 2]]' "$RUNNER_TEMP/boundary.log"
+          grep -Fq 'right: [[1, 1, 2, 2], [1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 2, 2], [1, 1, 1, 1]]' "$RUNNER_TEMP/boundary.log"
+          grep -Eq '^test result: FAILED\. 0 passed; 1 failed; 0 ignored;' "$RUNNER_TEMP/boundary.log"
+      - name: Build a public-API PlatformWindow driving the two stock native backends
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends dbus-daemon xvfb xauth xdotool python3-xlib sway openbox jq
+          test "$(git write-tree)" = 2c085aec57122763be651ba44a87290a8d8bd2f4
+          echo 'H4sIAAAAAAACA7VXW2/bNhR+969g/RBQnaI6l2UpE2dokmILelmWohj2JNAS5RCRSJWiInep//sOScmmZLXdgE0BIpHn4+G5fOeQriuGlmXNCXmaIHguZS3SKkRXUmgm9DtaPbSDlQ7RjdDydc4KkIToNqc6k6r4g4tUNiH6vaZpiO6YSJkK0YeE5iy95SuWV2bEBAvtDh3cvbv93OhXKtKcdaObtPt6A/+771uqaAErUv4YolJyY0q5CpFaLtwGFf8LtlqfTWrwrdJp51rC8hy+r+BlzMzMx9otUQkhd4ldNKm0qhONrlkhzya8KPPWJQS+2lnk1GUCKSvAe0WtUcXyLEQxQXbUOdmN2wiefwDURYD2L5DV7MWz1Woe8AwHdrSerCcT2Kik4CZuQFn6WewEvtJ0yQiqT4NWSc7AHhN/NEdNZL/ijCZaKhycbRALG3qAuBwQIliDbUBxucKzKDBxNW/4aKLEESI20cVB4LRi+9/TaSNhcg1qbc4JSVlG61z7O9MkMR7PUUF1cu/s9/yfofkFmq2OD0+OT38M0YsXqKFcc7FEstYVT9kGeeCQL386OUypRb4iCFQztYEcOkh6+nJ2dGghlwSMoI9bLbGDHJwsTl4mHUSx/a2itbPdehZxUTGl41LxAqx6ZNgQ3zPfxTXcjLvIFVBLxC8s9NTlYL1FL2jysFRmmhhKYxerAHbVEgdbXBRdu8B6EXa2eoE2pmqbim0x4oPTCD1HfuYMs/kK0GgWRfNhOmxeqXqAEuhzZYMwjyNOb8o8vZ2tOdEM/YCyo0NCMiULzFcBWOOJDo4M43YUWUB/eoCyzHQwh/bkraP/PInbRJLW+f5m/y6pY4mdrTJq/nZT+830+ilee6zMuODVfVdlTZQq2uA9K4M510YKaCPYbxJl20kgseYQiLsxIUmtlPGvm8EZzSu/0ktY0wmjJJeC+RX+wFhJ0F1y3vbZ899KzaU4h5ndDnYBD2i7S0abRQ7ZAanR2N9ns7uqBb6UK0fKQgL8y5cBf0t7aIAa/wwZpLuxorjLun8+EeJGLMVfLYBtEQy75w7MMhWkRycd7vB4Fzkca65ztqCKoPeyO0y754EbWm0PS0LeQ2Ro3kfxKobw0EUOpwWccmxHqhiY9g15ASQrOoRlRB+SyaSuxtZW97IZm6dlGctGVHHnXAy8XY7q5lByY66nvAImfI55OiY1GxjJB1kwPDUk309ynjzsa16w/VLJBZu2BTgId0sHcNmeeUPl67Mewe7tzWVDMHeRIeTcXBguHFu6S03b+A7qk+Mg6Gsxx6eg2jG+7DcEWTIRO6Ow261rHC27gz6erUqWaDxt9b3lol61Tk29bZ04gnbpcoCnv9x+vEE2SEA5cH85HVjZ2MoeqeO2iK17Tu9gpTtaHMqE5MpeyczXDG4vHriJpAA2fqpZpeMMvGPbCu9XrTWo6x5ApaWiKcN7jadsuLt993uJD8tpZc7MrW0m8QOc6zLSNrXqy6CR+GY1UV06k4JNRlwSEDWdbTpQvGlY97Ta2rpkGo8AeWaNjRSDCkgYtiS3K4MAPZsjb7yz1jzQJlsXIhNrrhgciKyCvk/N7PfWQOYTFrtL8A72aXS1u8juPYdbq7Nr16n1ZHy03uEHF2Wth53fTg4z4u6ZVjRimPv903H5xqAIeSfh58M1EAqzwASaRYtaaynQfN4usIhLO0nIW5Zpc40cd5vBPUPoXDxz1RVfvb25eoMMXdHTGj2Rn9fTEBlKQtHFCZww2gxLWXET6eA7Mfq2Dx/L/8+Duvyv7Ld38Kev5X7r4TV0e5PM14/A0jtWffWG5JHluSm0aCGVMv0cKBOgtjb8LjHqYXz3+tX1n12RWq3ryd8zagYBNA8AAA==' | base64 -d | gzip -dc > "crates/gpui/examples/hello_world.rs"
+          echo "0dcc7992c5cf25bf6a721cfeb76b5fe5ec391ce7851185e1be51aba3029929a7  crates/gpui/examples/hello_world.rs" | sha256sum -c -
+          echo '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' | base64 -d | gzip -dc > "$RUNNER_TEMP/drive-clicks.py"
+          echo "bd801b3cbe94ca32188734e2e56baae6df5cf0cf337bdd231c96a88091ecf81b  $RUNNER_TEMP/drive-clicks.py" | sha256sum -c -
+          test "$(git diff --name-only)" = crates/gpui/examples/hello_world.rs
+          cargo build --locked -p gpui --example hello_world --message-format=json-render-diagnostics > "$RUNNER_TEMP/click-cargo.jsonl"
+          exe=$(jq -r 'select(.reason=="compiler-artifact" and .target.name=="hello_world" and (.target.kind|index("example")) and .executable!=null)|.executable' "$RUNNER_TEMP/click-cargo.jsonl")
+          test -x "$exe"; printf '%s\n' "$exe" > "$RUNNER_TEMP/click.path"
+      - name: Two real windows on separate private displays; verify native clocks and backlog
+        run: |
+          set -euo pipefail
+          unset DISPLAY WAYLAND_SOCKET WAYLAND_DISPLAY SWAYSOCK
+          combined=0
+          for backend in x11 wayland; do
+            if ! timeout 80s dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp -noreset' /usr/bin/python3 -u "$RUNNER_TEMP/drive-clicks.py" "$backend" "$(cat "$RUNNER_TEMP/click.path")"; then combined=1; fi
+          done
+          exit "$combined"
