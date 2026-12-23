@@ -1,0 +1,121 @@
+name: Kept-image damage (native Vulkan)
+on:
+  push:
+    branches:
+      - validation/kept-reader-green-3712f2b5
+permissions:
+  contents: read
+jobs:
+  native-vulkan-tests:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      WGPU_BACKEND: vulkan
+      LIBGL_ALWAYS_SOFTWARE: 1
+      CANDIDATE: 'ac16cd81f1cb0d9dfdabd9d39c2be56e59b6baef'
+      BASE: '3712f2b54c4425e70e8c8f3bdb3b794a0fd5dcbd'
+      TREE: 'f1e64668ad6be2afc42e99fbac6905118f445541'
+      SRC: crates/gpui_renderer_wgpu/src/wgpu_renderer/kept_frame.rs
+      STOCK: wgpu_renderer::effect::tests::a_kept_image_holds_the_frame_of_the_effect_that_wrote_it
+      PROBE: wgpu_renderer::kept_frame::tests::kept_image_redraws_a_distant_reader_after_its_source_changes
+      REMOVE: wgpu_renderer::kept_frame::tests::removing_a_kept_writer_restores_the_first_writers_image_on_partial_redraw
+      GRAPH: wgpu_renderer::kept_frame::tests::kept_damage_follows_shared_images_not_the_space_between_them
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: ${{ env.CANDIDATE }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Pin product, parent and tree
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^)" = "$BASE"
+          test "$(git rev-parse HEAD^{tree})" = "$TREE"
+          git diff --check "$BASE" HEAD
+          git log -2 --format='%H %T %s'
+          ./script/release-notes check
+      - uses: ./.github/actions/linux-deps
+      - name: Select Mesa lavapipe
+        run: |
+          set -euo pipefail
+          if test -f /usr/share/vulkan/icd.d/lvp_icd.x86_64.json; then
+            driver=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+          else
+            driver=/usr/share/vulkan/icd.d/lvp_icd.json
+          fi
+          test -s "$driver"
+          echo "VK_DRIVER_FILES=$driver" >>"$GITHUB_ENV"
+          echo "VK_ICD_FILENAMES=$driver" >>"$GITHUB_ENV"
+          mkdir -m 700 "$RUNNER_TEMP/xdg-gpui"
+          echo "XDG_RUNTIME_DIR=$RUNNER_TEMP/xdg-gpui" >>"$GITHUB_ENV"
+          cat "$driver"
+      - name: Run stock and new tests on the exact candidate
+        run: |
+          set -euo pipefail
+          for name in "$STOCK" "$PROBE" "$REMOVE" "$GRAPH"; do
+            cargo test --locked -p gpui_renderer_wgpu --lib "$name" -- --exact --show-output --test-threads=1 2>&1 | tee "$RUNNER_TEMP/named.log"
+            grep -Fqx "test $name ... ok" "$RUNNER_TEMP/named.log"
+            grep -Eq '^test result: ok[.] 1 passed; 0 failed;' "$RUNNER_TEMP/named.log"
+          done
+      - name: Run the entire native renderer library suite on unchanged product
+        run: |
+          set -euo pipefail
+          cargo test --locked -p gpui_renderer_wgpu --lib -- --test-threads=1 2>&1 | tee "$RUNNER_TEMP/suite.log"
+          grep -Eq '^test result: ok[.] [1-9][0-9]+ passed; 0 failed;' "$RUNNER_TEMP/suite.log"
+          for name in "$STOCK" "$PROBE" "$REMOVE" "$GRAPH"; do grep -Fqx "test $name ... ok" "$RUNNER_TEMP/suite.log"; done
+          git diff --exit-code
+      - name: Record actual Vulkan adapter and native readbacks for visual evidence
+        run: |
+          set -euo pipefail
+          export DEMO_DIR="$RUNNER_TEMP/actual-kept-frames"
+          mkdir -m 700 "$DEMO_DIR"
+          trap 'git restore -- "$SRC"' EXIT
+          python3 - <<'PYCODE'
+          import os
+          from pathlib import Path
+          file=Path(os.environ["SRC"])
+          source=file.read_text()
+          prefix='        assert_eq!(sample(&full, 72), YELLOW_BGRA, "full redraw oracle");'
+          assert source.count(prefix)==1
+          extra=r'''
+                  let adapter = &renderer.core.adapter_info;
+                  eprintln!("VALIDATION_ADAPTER: {adapter:?}");
+                  assert_eq!(adapter.backend, wgpu::Backend::Vulkan);
+                  assert_eq!(adapter.device_type, wgpu::DeviceType::Cpu);
+                  let out = std::path::PathBuf::from(std::env::var_os("DEMO_DIR").unwrap());
+                  for (label, image) in [("initial", &first), ("partial", &partial), ("full", &full)] {
+                      std::fs::write(out.join(label), image.as_bytes())?;
+                  }
+                  eprintln!("DAMAGE_SAMPLE initial={:?} partial={:?} full={:?}", sample(&first, 72), sample(&partial, 72), sample(&full, 72));
+          '''
+          file.write_text(source.replace(prefix,prefix+"\n"+extra))
+          PYCODE
+          cargo test --locked -p gpui_renderer_wgpu --lib "$PROBE" -- --exact --show-output --test-threads=1 2>&1 | tee "$RUNNER_TEMP/demo.log"
+          grep -Fqx "test $PROBE ... ok" "$RUNNER_TEMP/demo.log"
+          grep -Ei 'VALIDATION_ADAPTER:.*(llvmpipe|lavapipe)' "$RUNNER_TEMP/demo.log"
+          grep -F 'DAMAGE_SAMPLE initial=[255, 255, 0, 255] partial=[0, 255, 255, 255] full=[0, 255, 255, 255]' "$RUNNER_TEMP/demo.log"
+          python3 - <<'PYCODE'
+          import base64, hashlib, os, struct, zlib
+          from pathlib import Path
+          d=Path(os.environ["DEMO_DIR"])
+          raw=[(d/p).read_bytes() for p in ("initial","partial","full")]
+          assert all(len(q)==128*64*4 for q in raw)
+          assert raw[0]!=raw[1] and raw[1]==raw[2]
+          def chunk(t,p):
+              return struct.pack(">I",len(p))+t+p+struct.pack(">I",zlib.crc32(t+p))
+          # Left: last unchanged frame; middle: candidate redraw; right: full redraw oracle.
+          rows=[]
+          for y in range(64):
+              rows.append(bytes([0])+b"".join(bytes((q[i+2],q[i+1],q[i],q[i+3])) for q in raw for i in range(y*128*4,(y+1)*128*4,4)))
+          png=bytes.fromhex("89504e470d0a1a0a")+chunk(b"IHDR",struct.pack(">IIBBBBB",384,64,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(b"".join(rows),9))+chunk(b"IEND",b"")
+          print("REAL_FRAME_PNG_SHA256",hashlib.sha256(png).hexdigest())
+          print("REAL_FRAME_PNG_BASE64",base64.b64encode(png).decode())
+          PYCODE
+          git restore -- "$SRC"
+          git diff --exit-code
