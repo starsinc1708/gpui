@@ -1,0 +1,100 @@
+name: Validate image MIME preferences after X11 update (fork only)
+on:
+  push:
+    branches: [validation/mime-linux-20261223]
+permissions:
+  contents: read
+jobs:
+  stock:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [base, candidate]
+    env:
+      BASE_SHA: ea7b4e34b129f0e1e43afa588c777d98cdf14d89
+      BASE_TREE: 9c77442c2b403161550c9b76f899e2734ef2b2f2
+      CANDIDATE_SHA: 29a3c351a8c03b4c18d87181d81c2a1061b13b35
+      CANDIDATE_TREE: a383a3965580b24160dce8316f017eac8a93d8c1
+      CARGO_BUILD_JOBS: '3'
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      PYTHONOPTIMIZE: '0'
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: ${{ matrix.variant == 'base' && env.BASE_SHA || env.CANDIDATE_SHA }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify the exact clean product tree and sole parent
+        run: |
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test -z "$(git status --porcelain)"
+          git log -1 --format='%H %T %s'
+          if [[ $VARIANT == base ]]; then
+            test "$(git rev-parse HEAD)" = "$BASE_SHA"
+            test "$(git rev-parse HEAD^{tree})" = "$BASE_TREE"
+          else
+            test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+            test "$(git rev-parse HEAD^{tree})" = "$CANDIDATE_TREE"
+            test "$(git log -1 --format=%P)" = "$BASE_SHA"
+          fi
+      - uses: ./.github/actions/linux-deps
+      - name: Overlay only the new tests on the unchanged baseline
+        if: matrix.variant == 'base'
+        run: |
+          patch="$RUNNER_TEMP/mime-tests.patch"
+          echo 'H4sIAAAAAAACA61VXW+bMBR9z69wM6kC8ZGQpElL16natFWr1CpSH6PKMtikbsGm2LTppvz3GQgJBLIk0/xig+85vj73+l5MgwBY1pxKgHp+giQRvXmc0p5I/B6N0JzAgCcRknYigLfPokMZJgtwgYILD/m2PXSGk2DiAKffH49GHcuy9p/SMQzjgJOur4E1GF6YY2Bk06AP1J+IY6BQUoDfHVAOJARJJGTkRMtJbIo13QRcPpEkX+uXhfGyAzpGtvg0y0gei4+AAT+kscdRgiEKKRJEwFQQqPDQR4wz6qNw5RmMExKQhDCfaLpywiidUNtA40G2h01AFjHxJcE6oAzMNlbZ0Lq5l72F5UVx1wQ/s68fObvrfr2b6uYu+7uHIyHxc0zm2/a30+83VcBj9RrZCIkEm2sKcAW+lfrkRNPNnusy8q4JiV1XhNQnrhskPILKQDtda6Dkb/AXairqmms5OKKR0v4jJqWcup2y9wTF2jbRKvDk9UQr+CrCt5qeaJV72QliL9ppgdTBZ9Dcqzk3vb+pXWVZLNVUZFeZVKCRVBVimBFDL5UQc8i4hAENJUlW2SXynKoJ9bwI96i0irUy7FaVwjsePoxDJLPjYEhZusjfXrFaOE5v7XSjHByOWxUJz5ug8ZjYNjlzzkcI7ywSRzA3SscR2KygOOPzM3MCjNXcVlG2w4jwm8ocKgiGudBChYxh+ML4O4OIldFVeQqR5JGAMRIyrx0h5y9prByLqGwGdg37t/Ba//m1rt2p5fjR5KezNZHth5yRrBJvl6vHsiCXR+RiKvJZB9TKmNNeuupGg3ajPNwTp581kHye7Gwg1aGStA+uvoAHHhHNW4l/O725BK+pag7y4+qJzp+6tuTwjfiqt5g7eZwGj58KlSLWr4Pgg11wVIMbO+DDBnzdQPaeDjPsvYpey/5Sr/9bllIPhoXUg9EeqVVPxRRnT3iLftY8TRuam5fSdlstu2prRwRtpv0DMupvWdVC2m74BxSxCtx4CQAA' | base64 --decode | gzip -dc > "$patch"
+          echo '041eb17060a3c8773b04cbb3d0ef8204d6521f10192a3601ddc2fdabdcc72b77  '"$patch" | sha256sum -c -
+          git apply --index "$patch"
+          test "$(git write-tree)" = 7c3e61c7820afe3000b61c37996775077e532f0d
+          git diff --cached --check
+          git diff --cached
+      - name: Compile the real stock gpui and Linux X11 library tests
+        run: |
+          rustc --version --verbose
+          cargo --version
+          cargo test --locked -p gpui --lib --no-run
+          cargo test --locked -p gpui_platform_linux --no-default-features --features x11 --lib --no-run
+      - name: Assert both red/green outcomes and the exact X11 atom
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess
+          variant = os.environ['VARIANT']
+          cases = (
+              ('core', ['-p', 'gpui', '--lib', 'image_format::tests'],
+               'clipboard_aliases_use_the_canonical_format_preference', 5),
+              ('x11', ['-p', 'gpui_platform_linux', '--no-default-features', '--features', 'x11', '--lib',
+                       'advertised_images_find_known_and_preferred_atoms_past_the_lookup_limit'],
+               'advertised_images_find_known_and_preferred_atoms_past_the_lookup_limit', 1),
+          )
+          for kind, args, test, n in cases:
+              run = subprocess.run(['cargo', 'test', '--locked', *args, '--', '--test-threads=1'], stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, text=True, timeout=180)
+              log = run.stdout
+              print(f'{variant} {kind} exit={run.returncode}\n{log}', flush=True)
+              if variant == 'candidate':
+                  assert run.returncode == 0 and f'{test} ... ok' in log, 'test did not run successfully'
+                  assert f'test result: ok. {n} passed; 0 failed; 0 ignored; 0 measured;' in log, 'suite count mismatch'
+              else:
+                  assert run.returncode == 101 and f'{test} ... FAILED' in log, 'wrong baseline failure'
+                  assert f'test result: FAILED. {n-1} passed; 1 failed; 0 ignored; 0 measured;' in log, 'suite count mismatch'
+                  left, right = re.search(r'^\s*left: ([^\n]+)\n\s*right: ([^\n]+)', log, flags=re.MULTILINE).groups()
+                  if kind == 'core':
+                      assert '"image/x-bmp"' in left and '"image/bmp"' in right, 'wrong failed format'
+                  else:
+                      assert '(1003, ImageFormat("image/x-ms-bmp"))' in left, 'wrong baseline atom/format'
+                      assert '(1003, ImageFormat("image/bmp"))' in right, 'wrong expected atom/format'
+                      assert left.index('(1002,') < left.index('(1003,') and right.index('(3,') < right.index('(1003,') < right.index('(1000,'), 'wrong rank'
+                  print(f'::notice::Expected baseline alias distinction: {kind}')
+          PY
+      - name: Check release notes for the unmodified candidate
+        if: matrix.variant == 'candidate'
+        run: |
+          ./script/release-notes check
+          git diff --check "$BASE_SHA" "$CANDIDATE_SHA"
