@@ -1,0 +1,87 @@
+name: Diagnose redraws of collapsed images (fork only)
+on:
+  push:
+    branches: [validation/collapsed-image-linux-20261223]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      DIAGNOSTIC_SHA: 53d7b2e0d7dba2ea164ee9eb5a1bcd96b1a4390a
+      DIAGNOSTIC_TREE: 75554d52def88028a9886e8f879a40963535c2e6
+      BASE_SHA: b36455e7ad49189b68af96adf35336ff4211adf9
+      BASE_TREE: abe9c23eaadf07163ad639ecbb54f373733bf905
+      CARGO_TERM_COLOR: never
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG_ASSERTIONS: 'true'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      RUST_BACKTRACE: '0'
+      CONTROL: elements::animation::tests::an_animated_image_does_not_redraw_the_window_while_scrolled_out_of_view
+      PROBE: elements::animation::tests::an_animated_image_with_no_visible_area_stops_redrawing
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: ${{ env.DIAGNOSTIC_SHA }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify the test-only checkout, parent and exact source tree
+        run: |
+          set -euo pipefail
+          [[ "$DIAGNOSTIC_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$DIAGNOSTIC_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$DIAGNOSTIC_TREE"
+          test "$(git show -s --format=%P HEAD)" = "$BASE_SHA"
+          test "$(git rev-parse "$BASE_SHA^{tree}")" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          test "$(git diff --name-only "$BASE_SHA" HEAD)" = crates/gpui/src/elements/animation.rs
+          git diff --check "$BASE_SHA" HEAD
+          git log -2 --format='%H %T %s'
+      - uses: ./.github/actions/linux-deps
+      - name: Build stock GPUI library test binary (a build failure is not a reproduction)
+        run: |
+          rustc -Vv
+          cargo -V
+          cargo test --locked -p gpui --lib --no-run
+      - name: Existing offscreen animation control must pass
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/animation-control.log"
+          cargo test --locked -p gpui --lib "$CONTROL" -- --exact 2>&1 | tee "$log"
+          grep -Fxq 'running 1 test' "$log"
+          grep -Fxq "test $CONTROL ... ok" "$log"
+          grep -Eq '^test result: ok\. 1 passed; 0 failed;' "$log"
+      - name: Diagnose exactly the zero-width and zero-height redraws
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/animation-probe.log"
+          status=0
+          cargo test --locked -p gpui --lib "$PROBE" -- --exact > "$log" 2>&1 || status=$?
+          cat "$log"
+          if ! grep -Fxq 'running 1 test' "$log"; then
+            echo '::error::No single diagnostic test ran. This is not a reproduction.'
+            exit 1
+          fi
+          if [[ $status == 0 ]]; then
+            echo '::error::The exact diagnostic passed on upstream code. No bug demonstrated.'
+            exit 1
+          fi
+          if [[ $status != 101 ]] || ! grep -Fxq "test $PROBE ... FAILED" "$log" ||
+            ! grep -Eq '^test result: FAILED\. 0 passed; 1 failed;' "$log"; then
+            echo '::error::Unexpected test exit or harness failure. No reproduction.'
+            exit 1
+          fi
+          src=crates/gpui/src/elements/animation.rs
+          line=$(grep -nFx '        assert_eq!(rendering, [true, false, false, true]);' "$src" | cut -d: -f1)
+          [[ "$line" =~ ^[0-9]+$ ]]
+          if ! grep -Fq "panicked at $src:$line:" "$log" ||
+            ! grep -Exq ' +left: \[true, true, true, true\]' "$log" ||
+            ! grep -Exq ' +right: \[true, false, false, true\]' "$log"; then
+            echo '::error::Geometry, render setup, or another assertion failed, not the specified final vector.'
+            exit 1
+          fi
+          echo 'Confirmed diagnostic RED with layout assertions enabled and passed: both collapsed axes continued redrawing. Existing offscreen control passed. This is not a candidate fix.'
