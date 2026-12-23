@@ -1,0 +1,138 @@
+name: Kept-image distant reader (exact baseline)
+on:
+  push:
+    branches:
+      - validation/kept-reader-red-3712f2b5
+permissions:
+  contents: read
+jobs:
+  native-vulkan-probe:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      WGPU_BACKEND: vulkan
+      LIBGL_ALWAYS_SOFTWARE: 1
+      BASE: 3712f2b54c4425e70e8c8f3bdb3b794a0fd5dcbd
+      SOURCE: crates/gpui_renderer_wgpu/src/wgpu_renderer/kept_frame.rs
+      STOCK: wgpu_renderer::effect::tests::a_kept_image_holds_the_frame_of_the_effect_that_wrote_it
+      PROBE: wgpu_renderer::kept_frame::tests::kept_image_redraws_a_distant_reader_after_its_source_changes
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: '3712f2b54c4425e70e8c8f3bdb3b794a0fd5dcbd'
+          persist-credentials: false
+      - name: Confirm baseline
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE"
+          test "$(git hash-object "$SOURCE")" = '5b3193a8946b3aac1625a7c95ee3cda2b3172552'
+          git log -1 --format='%H %T %s'
+      - uses: ./.github/actions/linux-deps
+      - name: Select Mesa lavapipe
+        run: |
+          set -euo pipefail
+          if test -f /usr/share/vulkan/icd.d/lvp_icd.x86_64.json; then
+            driver=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+          else
+            driver=/usr/share/vulkan/icd.d/lvp_icd.json
+          fi
+          test -s "$driver"
+          echo "VK_DRIVER_FILES=$driver" >>"$GITHUB_ENV"
+          echo "VK_ICD_FILENAMES=$driver" >>"$GITHUB_ENV"
+          mkdir -m 700 "$RUNNER_TEMP/xdg-gpui"
+          echo "XDG_RUNTIME_DIR=$RUNNER_TEMP/xdg-gpui" >>"$GITHUB_ENV"
+          cat "$driver"
+      - name: Apply only the test on the unchanged product
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          file = Path(os.environ["SOURCE"])
+          src = file.read_text()
+          anchor = "    #[test]\n    fn a_change_redraws_only_the_effects_that_read_it("
+          assert src.count(anchor) == 1
+          test = r'''
+              #[test]
+              fn kept_image_redraws_a_distant_reader_after_its_source_changes() -> Result<()> {
+                  const FRAME: [u32; 2] = [128, 64];
+                  const CYAN_BGRA: [u8; 4] = [255, 255, 0, 255];
+                  const YELLOW_BGRA: [u8; 4] = [0, 255, 255, 255];
+                  let mut renderer = renderer(128, 64)?;
+                  let adapter = &renderer.core.adapter_info;
+                  eprintln!("VALIDATION_ADAPTER: {adapter:?}");
+                  assert_eq!(adapter.backend, wgpu::Backend::Vulkan);
+                  assert_eq!(adapter.device_type, wgpu::DeviceType::Cpu);
+                  let kept = test_effects::kept_image([16, 16]);
+                  let whole = bounds(0.0, 0.0, 128.0, 64.0);
+                  let make_scene = |source| {
+                      scene([
+                          quad(whole, gpui::white()),
+                          quad(bounds(0.0, 0.0, 16.0, 16.0), source),
+                          effect(test_effects::keep(kept.clone()), whole),
+                          effect(
+                              test_effects::image_over(kept.clone(), [64.0, 0.0, 16.0, 16.0], FRAME),
+                              whole,
+                          ),
+                      ])
+                  };
+                  let red = make_scene(gpui::red());
+                  let blue = make_scene(gpui::blue());
+                  let sample = |image: &BgraImage, x: usize| image.pixels()[8 * 128 + x];
+                  keep_frame(&mut renderer, &red)?;
+                  let first = redraw_changes(&mut renderer, &red)?;
+                  assert_eq!(sample(&first, 72), CYAN_BGRA, "initial kept-image control");
+                  let partial = redraw_changes(&mut renderer, &blue)?;
+                  assert!(renderer.core.kept_frame.is_some(), "partial path must remain enabled");
+                  let full = renderer.render_scene_to_image(&blue, device_size(128, 64))?;
+                  assert_eq!(sample(&full, 72), YELLOW_BGRA, "full redraw oracle");
+                  assert_eq!(sample(&partial, 8), sample(&full, 8), "source itself redrew");
+                  eprintln!("DAMAGE_SAMPLE initial={:?} partial={:?} full={:?}", sample(&first, 72), sample(&partial, 72), sample(&full, 72));
+                  assert_eq!(sample(&partial, 72), sample(&full, 72), "damaged redraw must update the distant reader of the kept image");
+                  assert!(partial == full, "partial and full images must match at every pixel");
+                  Ok(())
+              }
+          
+          
+          '''.strip("\n") + "\n\n"
+          file.write_text(src.replace(anchor, test + anchor))
+          PY
+          test "$(git diff --name-only)" = "$SOURCE"
+          git diff --check
+          git hash-object "$SOURCE"
+          cat rust-toolchain.toml
+          rustc --version
+      - name: Build genuine native renderer and run stock kept-image control
+        run: |
+          set -euo pipefail
+          cargo test --locked -p gpui_renderer_wgpu --lib --no-run
+          cargo test --locked -p gpui_renderer_wgpu --lib "$STOCK" -- --exact --show-output | tee "$RUNNER_TEMP/stock.log"
+          grep -F "test $STOCK ... ok" "$RUNNER_TEMP/stock.log"
+          grep -F '1 passed; 0 failed' "$RUNNER_TEMP/stock.log"
+      - name: Compare one damaged redraw with all pixels drawn from scratch
+        run: |
+          set -euo pipefail
+          set +e
+          cargo test --locked -p gpui_renderer_wgpu --lib "$PROBE" -- --exact --show-output 2>&1 | tee "$RUNNER_TEMP/probe.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          log="$RUNNER_TEMP/probe.log"
+          grep -F 'running 1 test' "$log"
+          grep -F 'VALIDATION_ADAPTER:' "$log"
+          if test "$result" = 0; then
+            grep -F "test $PROBE ... ok" "$log"
+            grep -F '1 passed; 0 failed' "$log"
+            grep -F 'DAMAGE_SAMPLE initial=[255, 255, 0, 255] partial=[0, 255, 255, 255] full=[0, 255, 255, 255]' "$log"
+            echo 'BASELINE_MATCH: no regression demonstrated' >>"$GITHUB_STEP_SUMMARY"
+          elif test "$result" = 101 && grep -Fq 'damaged redraw must update the distant reader' "$log" && grep -Fq 'DAMAGE_SAMPLE initial=[255, 255, 0, 255] partial=[255, 255, 0, 255] full=[0, 255, 255, 255]' "$log" && grep -Fq '0 passed; 1 failed' "$log"; then
+            echo 'BASELINE_RED: the distant reader kept the old color; full redraw produced the expected new color.' >>"$GITHUB_STEP_SUMMARY"
+            exit 1
+          else
+            echo 'INCONCLUSIVE: no matching runtime proof.' >>"$GITHUB_STEP_SUMMARY"
+            exit 2
+          fi
