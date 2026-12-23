@@ -1,0 +1,102 @@
+name: Verify Wayland pointer crossings and callback replacement
+on:
+  push:
+    branches: [validation/wayland-hover-crossings-d33fb5a2]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/wayland-hover-crossings-d33fb5a2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: d33fb5a21cad85660f2173a5ceb14bff80a1d7dc
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Apply only the socket regression to unchanged production
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = d33fb5a21cad85660f2173a5ceb14bff80a1d7dc
+          test "$(git rev-parse HEAD^{tree})" = 48efba482b2ecc35e6c4a4ea3e66b0bcbf9394b5
+          echo 'H4sIAAAAAAACA71V3U/bMBB/719hmITStU2Tpl90mgR0fUBCA7GKF1RZjnMpEW6c2Q4FDf73OXVCm7QM6MP6kNrn+9397sPnIApD1GrNI4VImwqiQLbnSRrhhBEVcrHALIrTx7YUtG1WS/LESBy0KYsgVraQyN8TWIviAB7RMHRd6oX9gRfQgRsOPa8L3uA4AKfjHcPxoNuBjj8grm13PZfores7EPg9Les74HR9SvvUc/2hEzphr9Mf+Mh1nH63W2u1WntHVWs0GvtHdnKCWr1hz2v2UcP8O0jLFjxA2pyS6E8NFT8iJQh1YB0sdT740o4kvuMPICCw6vVvRu+lhmqNbPHlNsPPzCaMUcKjWIHAVHApo3gu8T1AggkWoOlSWGhCxhymhDGf0Hurrr03Cu8MFFqkChnu6Duaavvj1WY0ojyOgSpL0ygBDFOtfE1HoxiWVh45TyDG5nDFvQTK/MsNzDWEY2DMbG4gl9ZLuDwlPM5jkIqoVGJ6R+I5WGf80YA24ql6W/3blPEYSmHsDEWv4rkgAVhHRl5FLDQL9JyX5xlV/G7ZzOmniTFat9N4KUiyRWTdBhh+H1g7GqGJ8uUuqInR50LwJdbF1I6SVN5Z1mEYCakO1+Bd6I9m6xP1eD9N/6a90bzvkH/Zkr6st+aw3IUSSNblecNm/LO6LBnODuwoyEgIrjjlDGe7Des5BhaRsso+M2yzLMotjkaTmyken16dnp1fnE/PJ7/w5dX48sekon50+woYk4T4EYvU02h0Za63rb/cqs82QNXblQ+C19DK5otAK1LtM8dVDojUAyTc0i/atyLO8lQRvZXDVQlSEerqru+HY+cinfw9K5CHsV2E/MDUYfJzOrl+qwBus2DWRJ1ef/V5K+ObRArXW94uJqc3k8KbdtB5dTD7b0F5nwhqYwJVzHzdvKp6GFW9bN/L9ehRIoUqwmiUb3lImPyQ4spgWW22HZAeA+bpLF5MlL+Y6g6K/GEG5AGkfi1NI2KfcXoPAfaftCyICOPz1WtZnpXvvJR/Ad1qRcNTCQAA' | base64 -d | gzip -dc > "$RUNNER_TEMP/test.patch"
+          echo "7f21eff0f647d05dbdf134a9528d42bd7eae9546379a50499a45abd17160d099  $RUNNER_TEMP/test.patch" | sha256sum -c -
+          git apply --index "$RUNNER_TEMP/test.patch"
+          test "$(git write-tree)" = 3f94d6845edac5582f0d9895cfb7258ad79581ed
+          git diff --cached --check
+      - uses: ./.github/actions/linux-deps
+      - name: Establish control and exact RED
+        run: |
+          set -euo pipefail
+          args=(--locked -p gpui_platform_linux --no-default-features --features wayland --lib)
+          name=linux::wayland::client::tests::pointer_crossings_keep_a_replacement_hover_callback
+          control=linux::wayland::client::tests::pointer_enter_and_leave_update_window_hover_state
+          cargo test "${args[@]}" "$control" -- --exact 2>&1 | tee "$RUNNER_TEMP/control.log"
+          grep -Fxq "test $control ... ok" "$RUNNER_TEMP/control.log"
+          rc=0
+          cargo test "${args[@]}" "$name" -- --exact > "$RUNNER_TEMP/red.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/red.log"
+          test "$rc" = 101
+          grep -Fxq "test $name ... FAILED" "$RUNNER_TEMP/red.log"
+          grep -Fq 'left: [("first", true), ("first", false), ("first", true)]' "$RUNNER_TEMP/red.log"
+          grep -Fq 'right: [("first", true), ("replacement", false), ("replacement", true)]' "$RUNNER_TEMP/red.log"
+          grep -Eq '^test result: FAILED\. 0 passed; 1 failed; 0 ignored;' "$RUNNER_TEMP/red.log"
+          echo '::notice::The original listener received the next leave and enter instead of its replacement.'
+      - name: Apply exact product and verify previous controls and the complete Wayland backend
+        run: |
+          set -euo pipefail
+          git apply -R --index "$RUNNER_TEMP/test.patch"
+          test "$(git write-tree)" = 48efba482b2ecc35e6c4a4ea3e66b0bcbf9394b5
+          echo 'H4sIAAAAAAACA71XzW7jNhC++ymYLbCQa1vWnyXZiwKbzfoQdNENkiB7WAQCJQ5tIbLoklKcoBugr9HX65OUkihbkp0mcYH6IInkzHwznF+TmFI0Gi3iDOFxxHEGYrxY53GwTnBGGV8FSZzmD2PBo3H1tcGPCU7JOEpiSDOdCxQeydiLUwIPyKemGdnU9WwSeSb1bdsB25sSMCx7ClPPscAKPWzqumObWC7N0AASTuSea4DhhFHkRrYZ+gY16MRyvRCZhuE6Tm80Gh1tVW8wGBxv2cePaDTxJ/bQRYPqbSC5t2IESXGZQH/0UP3DQgDPTrSTjbwPttFjESzZPXAgWr//oaJ76qHeoPj46XvBf1staIrWLE4z4EHEmRBxuhDBHcA6wAEHqW4EK6lQJS6IcJKEOLrT+hJ9UKMnkKFVnqFKd/QLupbyz8rFbBaxNIUo06QaLYZKU0l8Gc1mKWw0ZTlbQxpUh6XuLaYCXzR4LoGeQZJUixtQu/0Wn7oSliobRIazXATREqcL0D6xh4qpYU8XrXzrUcJSaJlx0BT5lS44JqC9r/a7HCupBfqh3PMDdXD3ZCr183UltK/n6Ybj9Z4iuzAI4PcT7UAgDJH6PMRa2RgyztkmkM6UQOtcLDXtHY25yN7tmA9xv/a23uCPl6/p39VuBO8Lyj/t7T7tltVhOwoF4CLKVcAW+hd+2SRBcaDHpFCCs4xFLAmKVUO64oFVnGltzIJ32N5SEmez+c11cHZ6cfrp/Mv59fn8Kvh6cfb187xD/v77luEMr3EYJ3H2OJtdVOmtyyfT+rcNpm52qUKwNa0tvja0sysxFV/nAAtZQOgefR2+ne3injpbz91h6YKcU+ndXX4YutqSl3+kB5QZ+05QB5Uf5r9dzy+fc4A5rDUbImvilo/nbrypSA29h/Zlfnozr9EkgLUFuP3fjLLfYFSjAnXE/NxMVVmMuij7ebkrPRnPoctRUbSznOJEvIqwFNgmu903SJaBqnXWHROpjpktob6/IAF8D0J2yyoQgzBh0R2QIHyUeyTGCVuU3bJdK1/olOTokUqlw9tHqi2jGqm8qY0nWA5VFg2ntjOB0HXtCaFTy7eiKVgmxb5hexNd98LIxqZNPdPxse+Ylmu6puE7OHSsCcEh+AAT7NL/MFLtlDtipNoxFyOV6Rvu0EOD8m2WI1W8WifoW0X9rSS+KkrdRcb3/KbmH+k5AQnV63WnBR1obHqG78p+uJUX01LkFVuBVkxPNE/7qn2WEA3oMuzyVKMsyoWUMWo3jjcpIiFKyALuQ7cFNSXtZ1FL9oHjA2gHqBaQBYwHcVpUCqVGo/NuZ9VWDnCQeSYgSFnhdxo/AKn9OyphR7Xeo0am6ysig+Vo3p6cQxCNEyiGbqjDt0oP45U/Xbd805OpYvoyZzzPx8S2TJ+4NiGhSyzDmE6nQE0bl3kxJnA/TvMkUYF+vO5FrBtDQwa6DPHe4ECqzNCvcs5HuA591Ur//vMvgQrLS/m7eNwsIUXSGQpHFFUQrTncxywXOzKSc/kfQkqtpwkon4yjslLqvX8ApQ+mby8OAAA=' | base64 -d | gzip -dc > "$RUNNER_TEMP/product.patch"
+          echo "17a2fe4907381147de0501f19ef6b012071c51c1a2da4ba7b620106926263244  $RUNNER_TEMP/product.patch" | sha256sum -c -
+          git apply --index "$RUNNER_TEMP/product.patch"
+          test "$(git write-tree)" = 36c5ae31e9a92e72045c2b0ff8734ddcd4b56ed5
+          echo 'dHJlZSAzNmM1YWUzMWU5YTkyZTcyMDQ1YzJiMGZmODczNGRkY2Q0YjU2ZWQ1CnBhcmVudCBkMzNmYjVhMjFjYWQ4NTY2MGYyMTczYTVjZWIxNGJmZjgwYTFkN2RjCmF1dGhvciBDb2RleCA8Y29kZXhAb3BlbmFpLmNvbT4gMTc5ODAyMjA1OSAtMDUwMApjb21taXR0ZXIgQ29kZXggPGNvZGV4QG9wZW5haS5jb20+IDE3OTgwMjIwNTkgLTA1MDAKCmdwdWlfcGxhdGZvcm1fbGludXg6IEtlZXAgYSByZXBsYWNlbWVudCBXYXlsYW5kIGhvdmVyIGNhbGxiYWNrCg==' | base64 -d > "$RUNNER_TEMP/commit"
+          c=$(git hash-object -t commit -w "$RUNNER_TEMP/commit")
+          test "$c" = adb697565dada933a6f3fb4e213df65238db2946
+          test "$(git rev-parse "$c^{tree}")" = 36c5ae31e9a92e72045c2b0ff8734ddcd4b56ed5
+          test "$(git show -s --format=%P "$c")" = d33fb5a21cad85660f2173a5ceb14bff80a1d7dc
+          git diff --cached --check
+          git diff --exit-code "$c" --
+          files=(crates/gpui_platform_linux/src/linux/wayland/{client,window}.rs)
+          rustfmt --edition 2024 --check --config skip_children=true "${files[@]}"
+          ./script/release-notes check
+          args=(--locked -p gpui_platform_linux --no-default-features --features wayland --lib)
+          name=linux::wayland::client::tests::pointer_crossings_keep_a_replacement_hover_callback
+          cargo test "${args[@]}" "$name" -- --exact 2>&1 | tee "$RUNNER_TEMP/green"
+          grep -Fxq "test $name ... ok" "$RUNNER_TEMP/green"
+          grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$RUNNER_TEMP/green"
+          cargo test "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/wayland"
+          for control in pointer_enter_and_leave_update_window_hover_state the_pointer_leaves_a_window_blocked_by_a_dialog should_close_callback_can_reregister_itself request_frame_callback_can_register_window_callbacks; do
+            grep -Fq "::$control ... ok" "$RUNNER_TEMP/wayland"
+          done
+          grep -Eq '^test result: ok\. [1-9][0-9]{2,} passed; 0 failed;' "$RUNNER_TEMP/wayland"
+      - name: Build a test-only native Wayland PlatformWindow example
+        run: |
+          set -euo pipefail
+          test "$(git write-tree)" = 36c5ae31e9a92e72045c2b0ff8734ddcd4b56ed5
+          git diff --exit-code -- crates/gpui/examples/hello_world.rs
+          sudo apt-get install -y --no-install-recommends dbus-daemon xvfb xauth sway grim jq python3-pil
+          mkdir -p "$RUNNER_TEMP/hover-demo"
+          echo 'H4sIAAAAAAACA6VXW2/bNhR+969g/RBQnaM6l2UpcwGatliDYW2WYiv2JNASZRPRbSRVOUv133dIijYlK+llChCJ5Mdz+845pGvJ0LKqOSEPEwTPVVkXiZyh12WhWKF+p/KuG6zVDF0XqnybsRxWZugmoyotRf6JF0nZzNAfNU1m6JYVCRMz9DGmGUtu+JplUo9YwWZGg4Pbt9NnR+9okWTMja4T9/Ub/HffN1TQHHYk/PMMVSXXplTrGRLLhVUg+b+gqj2b1OCbVIlzLWZZBt+v4aXNTPVHa7eImJDb2GyaSCXqWKE3LC/PJjyvss4lBL6aWWTFpQUSZgHv5bVCkmXpDEUEmZFz0o27CJ5/BNRlgPYvkZHsxbOTqh/wDAdm1E7ayQQUVRTcxA0IS+6LncBLRZeMoPo06IRkDOzR8UcXqAnNV5TSWJUCB2cbxMKEHiCWA0IK1mATUFyt8TwMdFz1Gz6aMLYJEeno4iCwUrH578k0kdBcg1jDOSEJS2mdKV8zjWPt8QXKqYpX1n7P/zm6uETz9fHhyfHpzzP04gVqKFe8WKKyVpInbIM8sMiXv5wcJtQgXxEEopnYQA4tJDl9OT86NJArAkbQz1spkYUcnCxOXsYOItj+VlBrbTeehbyQTKioEjwHqz4zrBPfM9/GdbYZu8jlUEvELyz04Dhot+gFje+WQk8TndLYxioArarEwRYXhm9sYL0IW1u9QGtTlaFiW4z44DREz5HPnM5svgY0mofhxZAOwysVd1AC/VzZIPRjE6c3pZ+eZmNOOEc/ofTokJBUlDnm6wCs8ZYOjnTG7QgygP70AGUy08Is2lvvHP12ErdEks75vrLvI3WM2Pk6pfpvl9on6fUpbr2sTHnB5cpVWRMmgjZ4z6zBnG0jObQR7DeJquskQKw+BCI3JiSuhdD+uRmc0kz6lV7BHrcYxllZML/C7xirCLqNz7s+e/6hUrwszmFmt4NdwgPSbuPRZpEBO7CqJfb1bLSLusBX5domZV4C/MuXQf5W5tAAMf4ZMqC7MUuRY90/nwixI5bgRwtgWwTD7rkDM5kKq0cnDnd4vIscjhVXGVtQQdD70h2m7rnjOq22hyUh7yEyNOujuIwgPHSRwWkBpxzbWRUMTHtiPYckyx3CZEQfkpZxLcf2ylXZjM3TqorKppCRcy6CvF2OyuZQcmOuJ1xCJtxHPBlb1Qr0yscyZ3iqk3x/BRki9gWDXTHbT+BEn3YlOAh4lxDgtDn1huLbs16KrczdZZNi9ipDyLm+MlzafHHXmq71HdQnx0HQl6IP0IIqm/NVvyWUFSsiaxS22lzr6PI76OPZumKxwtNO3id6n8Guzq2pp9gCQmiZlgc8/fXmz+vNBhMwBI080z1sOrC4MXU+UtVdSRtXrYbBTnvQWJQOz2tzQdNfc7jLeOAmLAvIzX9qJlWUgqdsW+/9GjYGuV4CibUUNGF4r/GEDbWbd7+z+LCMSn2Cbm3TSTDA2Z5TmhYnvwzaim9WE9aVNSnYsGPpQFT3uelA8KZ9rajc2rpkCo8AeWqMDbvMxiblzc4gQM8ukDfe2asfaJqdC6GONRcMjkcm4RSgevZre4D5mEX2SryDfRjdba+1e8/hDmvt2nWqnYyP2p38MFkaQYRULaMY6mP5f7PE0krF8lFK4cb046RKuI+zRAvgRQjN1TgAJ8wInME9pVBZ8cxWZvTuw19vb9Er9ADGtejBSmrHFNmMgcrGByOrWrOMVyyp9S8EU1iPGNswemd8HS2U76gpp/ZrjD0Z/AEBYNsPcPADPDzOxdU3cNHnA8oVdsB18Qi1CG7HcOWGHyvtI/u+jaleVTxRMM91TMJFKYQ+32poJ6jrD34NjHoa3b599eZv556R2k7+A8bHXu1GEAAA' | base64 -d | gzip -dc > "crates/gpui/examples/hello_world.rs"
+          echo "bee7e616b9e6630eee294e34f7fb19922bb82c0a71375cb2b9d9ac18346899ac  crates/gpui/examples/hello_world.rs" | sha256sum -c -
+          echo 'H4sIAAAAAAACA41WbVPbRhD+rl+xFS6yCZJf0qRtHJGY4FCmDjC2SWCAaGTpZF+Qdaru5Jdi//funSSwDSadYYS1u9rde3b32eNEgElSBjGNSeDSUCOzmCUCOieHxx2n1fnWuuo5vbPP/W+tbtuua2nE8ZOeFJ99+hvwf6d1euQcnfTOO62rh3epbPcLZ5dHx0734rR/8qWNlt3mpsAulcd3goxjMP2KNmYpJ07IhrZeQqPTdtfpt7+cV0dsQhJrShOia14gtRtuqnzqzi2PRQEauAIOQC+hoQ7v3xufzk4/G9oMDUI38sGn3B2EJI81dZOYRkOIWES0gHkpdwIWhmzKHWWACs1HeNJQOAOW+CTJTAtZEDJXoIM1JUtFnArYA+65IYE6Ok6cKY18NoVrN44d6tv692GcUlOdzExIHLoeMX0yZiX9FgqvQCKZ6z6seN+HhHD6LwFZjSn1xQhev61BPIMRocORgMZv8m0fxugaYsapoCyCP5SJemoSEW0HpmHCmOAGXNbrMHC9O4Lw8DSOQ0o4uBjHDdHI4cSVkTBQzGgkMA/Pjd0BDamYA4049QlaI64YTKYLl5NgYGnfOl3nsIXNcHrUs2cYQgowlHN20T+/6PfsTNJFfbvb7toxnY3dCGQlwfSKAspKPm0FaaRD42C3DrvgsbE6Jkvs0i+aT91hxLigHi9X7jWAkGEVIE7IhGJF7dKHpoLuFUHd9TWYAUZ4aDwdbm9hdxfuYYhFAbMNxvfj84sTZ4FA5Mcvf1zsVK5r5p+3r26sMpGiRUjcCanclBc5Xms2D3AhrjdlYz3eAgQOH5hvas381+9rBk1YYqI0ULn2UHVfjOA7sxoxYbpmnNCJK4jJGdZQLOUZ0NeIZGCO+RDMBEwBQyKcrDc5hv3xj4TZsK5vF/eROyb7CfHE0mhCQDFglkqjth3+HL5IpoRN/c5cFuDd0TBEKQox+/zlsUgoS4hIE/lhURVdW2oicWNYqR60L0/6cnTAwS6D+7pl1d/Ulk3wGYaWci7lT7hAV2Rg0tiz9iwJifziAT1eJJkTVAGmLVXSMiI/8Z4Tibn3ot8NekT393xnZ6+6fAyS1zRarymiiF4y6YaTHOK8tgOcz7u8Wgpks7aJMw8JNrFV11REQbjIki2iocmjcJNSSxvRde1pN9EobyZByLOd4mN9PcL1vN8IGG40L2PPNcES85iAbYOez5VeMbSfNSw6uJYdy0mI3Vq2XE9QHLxbVIckGiJHocP6c37kVPLn0pC9r9KQFjWZhGRO5I7V6VFKUBbgpQmX/YEkUqpDqbF6uDDMvfLUw3PziiHnV1FxvYF/SLtHuIDkhpFVBJwRCPBVkr2kYBBM0rGlkWgCZgqb2/WofXhxbHvI0JFAwMty2T2He+yKkV7J6HOFbHLGxKiSKtdn6+3DbD0FTyRY30fKsBZs8APx5491UFvtg8Jxy2LTK+jBkiRjbGF1qStohW+3yAdN9f9a72eEs9708gt7O07KYaUYAzl0WRJ5Pa3ZAVKgvDZY84dfauke2PVa/p7tXSUw8MLxPvcBB1Xs/mqUhqF2iSlIl4l0Ca+gnDmpNha46llSWf0Os7laMZ8r8yzG8/aaNyLenYP7k4Ry50E15Ul1QKNqPBcjFr1+7uRmZm7FuEf1Ul0vTi7bddUfTF0qryIZe2DHZXvRK/biX2df213Y3GlICElKsP9sqGXdj/wiY1xhgDX3AU24WBmQDXVIAvGyA07w2udrKq2Xcnq+5cgEBwnXD67QSARg/MpvIgOMFTctdRT1WFccysHFG6J6bqpWvtkSeBarRvNpEMhBf8HmxcTXy9LGumy5qKh7yubtAytkDgk0/r8bddHZ4qauEW/EciROW/2Tr22nIK5PrU5H3gZ777KSl1WDyMusYogxpldWSG7IlFkT8Mg0oMSX9zguj+LjtS9kCVcj+JgrZLhYhvYfRwIqj+AMAAA=' | base64 -d | gzip -dc > "$RUNNER_TEMP/hover-demo/run.sh"
+          echo "a9c72833db046a538600a18494d9f058fef974b2beee5720e063df680c2f2712  $RUNNER_TEMP/hover-demo/run.sh" | sha256sum -c -
+          echo 'H4sIAAAAAAACA3VT72vbMBD97r9C3yQtiojTxGTJXOhG1gW6NrRdGYQQZFuOtdiSZ8n50bH/fWc77cpgBlvi+endvbuTKkpTORQJK4MRi02ey9gpoy1Thv2wRjNbR2VlYmktsyfLnCqkl1amQMvFDVLd8UUhttIrM1AJgcRFtd2v/LVXhY0Ez41ILHn9MVxTrxS5dE6Gv/BBKKf0Fk9JEDB/MGD+xQVlOFWVdQD6Y5+9n7ChPwEwl2mDDX1gjkZsPADMytjopEGHzJ/AOw7ob89BJOnCc5hVm9p6ZgF2YWOBF0YbZ7SKCfUOmcoleqxqOfUQPKoIW0fclFITZfjHk5N2cUf+1oLHmYx3G1O7snZkhbeVKjDDfQefEtzAFq/bYgElHFNKOaS5l5Uj+P76I6ZtoMgcQ1Kt8BGvexMGm9PLpkFgOajEZXjdf/0JSybVNnMN2InkJhZ5qAoeV6YkIElnsam1s+GbdvJPDSQr0rI51CYRThDaSWTKhbYuiEapqRAcYxopjToZrpwsLKFIpUjkORGRJaIf0Q/hpKULFjXkZ1WS5mRXeXpWNrsQxC8HPHjXRW4dnfedk67kKVARqP3bnH7bs0t/MEVRJcWuZbckm0tZEu4PYZoqpaGw18tvi83t1ePiab5ZLr7Pbx4wazvPoDpWPUsG1WGQDzs7K4x1m9gUEI+MKUvz2mZhMwfUg4Qgh3NSrUhjkpzn8nXs6MvEcJfVRaSFygkZTQbsIhhQOkNR+GZ86Ax4P2uhHeRCghHlVuwliRhe3l6fR+KtlS93T/P7zef7q6/zDe61SfRwiHvdbeVRMJI6NgkoNA3di7yW0FGeyBb8j58pqoQCNw8nC32dHxVEmx9LmBOZIOhKHol417cAqFTFzTA0PY6s1A61914Lp/YSHZROzAGy/gOF+VXdQwQAAA==' | base64 -d | gzip -dc > "$RUNNER_TEMP/hover-pixels.py"
+          echo "22deed9f406cb7e86ad5dcdae662f09e37b19a5489ab5567fb1459b1048aa6b1  $RUNNER_TEMP/hover-pixels.py" | sha256sum -c -
+          test "$(git diff --name-only)" = crates/gpui/examples/hello_world.rs
+          cargo build --locked -p gpui --example hello_world --message-format=json-render-diagnostics > "$RUNNER_TEMP/hover-cargo.jsonl"
+          exe=$(jq -r 'select(.reason=="compiler-artifact" and .target.name=="hello_world" and (.target.kind|index("example")) and .executable!=null)|.executable' "$RUNNER_TEMP/hover-cargo.jsonl")
+          test -x "$exe"; printf '%s\n' "$exe" > "$RUNNER_TEMP/hover.path"
+      - name: Check callback replacement by driving a real pointer into, out of and back into a native Sway window
+        run: |
+          set -euo pipefail
+          unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET SWAYSOCK
+          timeout 90s dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp -noreset' bash "$RUNNER_TEMP/hover-demo/run.sh"
