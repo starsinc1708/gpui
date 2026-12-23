@@ -1,0 +1,91 @@
+name: Kept-image X11 client windows
+on:
+  push:
+    branches:
+      - validation/kept-window-x11-3712f2b5
+permissions:
+  contents: read
+jobs:
+  public-window:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - side: base
+            revision: '3712f2b54c4425e70e8c8f3bdb3b794a0fd5dcbd'
+            tree: '6dbc8dcc28439c9f5e0cbcbd88e145d25a53f33f'
+          - side: candidate
+            revision: 'ac16cd81f1cb0d9dfdabd9d39c2be56e59b6baef'
+            tree: 'f1e64668ad6be2afc42e99fbac6905118f445541'
+    env:
+      SIDE: ${{ matrix.side }}
+      REV: ${{ matrix.revision }}
+      TREE: ${{ matrix.tree }}
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_DEV_SPLIT_DEBUGINFO: 'off'
+      CARGO_PROFILE_DEV_STRIP: 'none'
+      WGPU_BACKEND: vulkan
+      LIBGL_ALWAYS_SOFTWARE: 1
+      DEMO_FILE: crates/gpui/examples/kept_window_validation.rs
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - name: Pin unchanged product and create public-API example
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REV"
+          test "$(git rev-parse HEAD^{tree})" = "$TREE"
+          test ! -e "$DEMO_FILE"
+          export DEMO_DIR="$RUNNER_TEMP/kept-window"
+          mkdir -m 700 "$DEMO_DIR"
+          echo "DEMO_DIR=$DEMO_DIR" >> "$GITHUB_ENV"
+          python3 - <<'PYCODE'
+          import hashlib, base64, zlib, os
+          from pathlib import Path
+          for name,expected,blob in [
+              ('check.py','3c79ddee42811004365bb75654ea56ff4a9ce07522b5030fdfd4ef00dcbc53a6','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'),
+              ('kept_window_validation.rs','feb9ede6d25eaf00fed764147ba812ad3c54aa7cf4994ff379db932a4ebe5c1c','eNqtV21v2zYQ/u5fwRhYQG2aEAetETBNgHQJhmBbGiQp8qEoBEU6JUQkUqUo21vs/74jKduSLbleMcKwJPLueLzXh1UJ5LmoOGNvA4Ljoih88jGKXxMli6s0hVjjt6xEUvrkNyk0zHDiL1mV8LHSWgqfPHCdwVOkPhWaS4Fkj1wkcrp81sxWupu5hFiqqEW84o0jMYnwmfCJT1KeZT4pJBe4Z6EgqxJg7Gd8n/lEPT/5pOT/gBOtodQhWIVxs8XpADUkpU4YUzFjd/HpYFBqVcWaXEIuiTttqaFgpDpxIqaKa1CM3MUf2hY4d+sKoqRvfTEY8LzIyB0IpCGpVM19UoHMZoEe5pUmJWSpT0JG7NfSXPGsnqjN/OEeyc498us5saKvhZZXGeQgdC3WjAy0PQY5s2ID837aWnXHWq67ryDOpADqtSndAZeU7mubEl1DvdWXGYFxQ5hWWba5IEWYm1gJ8YSCttbMaMQRY39Cqv0tkngWZBwPJdB4c/3CMTZC+4tn84YZmsNQWTuQX87I6LSTBgqFUZWJAzp8vL65/PQYXt/cfn6wpjx7Wwz9tRSvWwIqJqTm6d+0g2DhtU+yYZb4hWfJtjlc8NPO7ebu1OGcUM/vpMjlBMg8Qrf5hoZMubD03UYyIypLUJg13w4oEgdlHGXoxijWUhkBo6Dn6B28Ew7TQuKECQXDbJ/FjB6/HweeyVg6Oj4JPG+HSCOniNAt4bcqSqjJfuqOg7lOj2apHTtF2GxAbgUYxa7yMCZgSm0RMfoc1drgs6HlaKXk+L/r2EtsS4zVxt9JY47HU5fG52fkPXkjR7MjHGlKFgQyrGRmJk3N3FZsteJsL9Wf6upV10vqasIPsboi8R2P5JF6tXWl0yOj8dInJ22nnCyn/2eXOHX2dkmQc0HfeeQnckzOsKDsSKjlMN4z3tpJuPTsXtLM2C3tB6Jisc3ibc00i3tXUVuY3ocNLkcXUK8+jusmKWDXi00q2kYMYsJYpJ5L6gVCv9CRF0RliOEDKTKiae9lDnS44hvWaht8EhZZpLGr5iihKDIeW/yAglQlqKt8q/6JGGa+0SG1wSioB7p0rVbb8sM/oNDXefQMdysFBjt9teYwrb5B3O6qTzboG9EfYwfHDRJ6g521v1KaFtdwHPYbWYAIpxYutCO8BaI6IsrxhE4T5uzcRGeMuS/UydF4HdFUC0nW6K0lqYHqGLsHNcGysC1E12CxZt3Ajn0N3VDVHPY9wGyX1OsJ+SC4hDSqMs1Y4l6oN9gnX77LuJEwLu5sn+1GI65JHnSXI9tyq8J0zXKzrpZ9TR6zI8pqV5BEQkkQhJBaDKmZh9tpvV0ATGhiZmFcGkXwLSwLiE1uwqwwpX0o0Jt4QIdcsX7/fvuZcGGS0Lp52CF0Dau6ta+x1sXlxe3D1R0pZaqn2B4RcRER5faZKNxUWQzWKQM1DXgZLllDyCssDZD4diWBCY8hNMLqCSvOTuxjlZ0e69uaHB5ubh5oGWaYUCqOSsRDQYyYHgtkSYdZNskLXmB120cfGySg66wPbfS7HOhxKTf1CJ3avA8x9oqVKrRL9MtojNBu/LWD30Ba7MxzBI2Ny8sWorGXpnYlRcyyBipdfaV9v3IIYFNFKKhVcXnl6Mvv9T2sS44VEWJmqn4UYGn6++WX8bvAJ0eBsZP7+7qDGOs20hyf9NB0nWLRW1bWCxhNOopfwkgkGEnPIShFNxsCQnU+wQikeLNdBsQCn4vBvx+HBYA='),
+              ('run.sh','0a9462aad57abdc1de9ed34a2af5c97362ae1f681536a66de5ead441d8df94d0','eNp9j01rwkAQhu/7K8YlmNPmoz30IArSLCVUo5iU6ikkZtQlH7skm6rU/vcmCkVa6G3ed2aed6ZBDQxbCUoo3CWiIG3VdN77dDObBl7s+eFyNt386HDx/Mojgiclaw1r7yUOeRj6iyCONks+PrnufW/1FkT+nHeU1ZganQr4Ko74fGmfsj3LUWmWYSkpKfNM1MBKeHIcoMavXUqkwiqVJ2CsKVkmmiQtsBc6qXWrgGrZbg9g/l60a0yys0lhQg2PzxdX71hahdxTeJgMXRiSYzk2BkTXiQIzF0XRxR/Lvmtn+GFXbedcLqDrFk3gaz8iO1mDAFHBp2tZruN8jSCToLHRMAC2+3v+7QraY9KuzEdwzWHOLWoETYGowHJ7UIXkivoHROy2qe1UVLY664OsHuHuu+0Bt7mluqlvzC6RSw=='),
+              ('trace.gdb','daad6cd2c476429de6c07b707a82f15d2a70128f3c7e0c35ecd5f221a593eab8','eNp9U8Fu2zAMvesreClko1myXgN4gLtlQNCgC7psPRSFIduUI1SWDFFO078f5WbJBgzTxSL5SOo90oQRBtUZp6LxDrzWgtjVeKdN6M92i/XIIO1bQKdqi+05NATjIsR9QNV+wAO6SFNseIt774TpBx8ieJpB19ZCB99zw7i3poZTbMumoNAU6ZLJJqiItOiG0VQBXYsBQ/XK5oIxi3Q5uxcvOMRKB9XjPJDMhTUOqWDcPD2niniMWT6nwZo4hTKG+IaKJ3N9A9oHMDMC45jU2GPqm02wHIwG+d33mKUOORSfYLrNYHIG7FgtynOZkulZKCJkJhZdlurnRXEjGsteuOOsXVANZkx/fsvPehk8K5YvBfBpUQNFP2SEVp986cTwdjHSmUgWqYbDV6QTa+bzJ6jZK9dhW2jrVcxOuiQhDiqwsO9Rmf+dNA0wk4/r+y/fHqu71XZXbcuH3brcnOtddRKuflszbUfaF7sw4qUQHhsmCqvpkzZJEeDyP312D+XnVfXjvvxZrjfl7WYlZ/jPygHjGBx8VZZQ1ENxETSN2THFa7mU1xTDJP3Tx2fmd5pHPcwNMXlr2iwH5drkYdS07LyRsj7PA0anDsrYtNzA78ejavg/4BzT8l5IwSsnwujEL+LOC/E='),
+          ]:
+              data=zlib.decompress(base64.b64decode(blob,validate=True))
+              assert hashlib.sha256(data).hexdigest()==expected
+              path=Path(os.environ['DEMO_FILE']) if name.endswith('.rs') else Path(os.environ['DEMO_DIR'])/name
+              path.write_bytes(data)
+          PYCODE
+          git diff --exit-code
+          test "$(git ls-files --others --exclude-standard)" = "$DEMO_FILE"
+      - uses: ./.github/actions/linux-deps
+      - name: Prepare isolated X11 window session
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends dbus-daemon gdb xvfb xauth xdotool openbox python3-xlib python3-pil
+          if test -f /usr/share/vulkan/icd.d/lvp_icd.x86_64.json; then
+            driver=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+          else
+            driver=/usr/share/vulkan/icd.d/lvp_icd.json
+          fi
+          test -s "$driver"
+          echo "VK_DRIVER_FILES=$driver" >>"$GITHUB_ENV"
+          echo "VK_ICD_FILENAMES=$driver" >>"$GITHUB_ENV"
+          cat "$driver"
+      - name: Build normal native GPUI example against the exact product
+        run: |
+          set -euo pipefail
+          rustc --version
+          cargo build --locked -p gpui --no-default-features --features x11,headless-renderer --example kept_window_validation --config 'profile.dev.package.gpui_renderer_wgpu.debug=2' --config 'profile.dev.package.gpui_renderer_wgpu.opt-level=0'
+          test -x target/debug/examples/kept_window_validation
+          echo "BIN=$(realpath target/debug/examples/kept_window_validation)" >>"$GITHUB_ENV"
+      - name: Click a real X11 window and compare to a fresh independent reference window
+        run: |
+          set -euo pipefail
+          timeout 6m dbus-run-session -- xvfb-run -a -s '-screen 0 1024x768x24 -dpi 96 -nolisten tcp -noreset' bash "$DEMO_DIR/run.sh"
+          git diff --exit-code
+          test "$(git ls-files --others --exclude-standard)" = "$DEMO_FILE"
