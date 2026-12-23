@@ -1,0 +1,55 @@
+name: Reproduce native X11 icon alpha
+on:
+  push:
+    branches: [validation/premul-x11-icon-7f73dec9]
+permissions:
+  contents: read
+jobs:
+  native-icons:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/premul-x11-icon-7f73dec9'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: 7f73dec971bfbb0be7742f8819d113a6368c4b44
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Pin unchanged product and overlay only an example and its isolated driver
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 7f73dec971bfbb0be7742f8819d113a6368c4b44
+          test "$(git rev-parse HEAD^{tree})" = 4966e5e4cd7ddbdc228fd766db3db29f9184e851
+          printf %s H4sIAAAAAAACA7VVTY/bNhC9+1ewOhRUoAr2NlmkbHaBtJsGe2mCLIICDQKBpkYyEYpkKcrWtvZ/71CibdnxIr2UgC2S88GZN+SbrgVS204y9s+M4HhtbUZ+qR2/b3gNODWdLtuM/Gq0h95nZNj/zfEGhffamzcKGtAo+AC6BLf/RvM/pC7NJhtcj/O9w3F1B8I47qXRh613Ni5Luc6IbOqMWAeqK4GxZzjvM+LqZUZa+Tdks93Psy6mUFjFfWVcwxi3Vkkx+B3lrS8xw/ZRC8ZeO5ERLxv0d9eNh6OXWetdJzx572AtYUNR69UkldsUVWRjVcyP4EF7XTJCV2niBhn9vuk8aUFVGSkYGVYRiMM64vnqAbVuU/LDLRmcTxCNXsNAJGh6WIWRh+yLqlPqXIBQYUprON9f1hRho/N+Poz0TCxWUpX0ZC8MhJ+GRPJ5LpTR6DX9Smew58vWqM6fH3uQe2Op7eniKn/Kg4LKf0MlJB1Urp+jSnai89/S+RrI/yGBn66/mcDiaZVJnaoq1OlSnrvZbjbD+9ZwqWkab4oCTxpTArkZrzvoNb4EV7c0zbVf0UWad3rjuKV4l/cG1EGZEa7siqdo2HAvVoOXnLcFPomD9zASoYC7hNzcEjrPyHwSW2Is/6uDUXb14kVG8G8qR19c1iufkC1JHFjgfqK8uHo5Vf4CNkpRcC4tgsByLcV3NOk09BaEh3KIOol6u2OGy0cPLab2KUSM3HHI93M+hoHVIM/I4nqCihRGo4msIqA3+5COWBw4krEvALZAjmo65SUSD5ToEqPG33B4rBkBhUx00UPlTFMscX3RcPi/UDsb6eeGIFkxppG1JowVvVaBqlv66cjbkxDkoDiku3/fR5xLZJJHRvYcydifbz68i/B+TmMcE6bFa+Y6TRuzBrIVfSQ6bCjbyYlDRYYWgGGPvYAxgXQHWBj6O4YwMnt4JT9ezfM0MD5dPJ+HF09EH48NQ/S5saCLzUCtp4/9pJVMjt+P0aYYI2HkwTRAp/2JsXGFMY065+9w4qQ89rATT5PextgDuDW4C04C9tHsUMWwd+nAPL+DiuMtY6wcJ2dstTu12W5i1xH99kkQ8hZ8xLDw0iugydv3H+/HNyBMY7mTrdHJBPlJBUK422J7aJvxTqZPxnUU5CV4LlYF12WhTF2Ac/S8wFxgL+PIyticIYp2+N3N/gXV7oXeuQgAAA== | base64 -d | gzip -dc > "crates/gpui/examples/hello_world.rs"
+          test "$(sha256sum "crates/gpui/examples/hello_world.rs" | cut -d' ' -f1)" = 48d96b5ccdaddb6ab2aaef601873b0826a561d51bdaf228ea04a41511d0ffd3e
+          printf %s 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 | base64 -d | gzip -dc > "$RUNNER_TEMP/icon-check.py"
+          test "$(sha256sum "$RUNNER_TEMP/icon-check.py" | cut -d' ' -f1)" = 830230ec0f96160326df8c67e13033e1841c63e1d9d3b628ecc1246b81393ac9
+          git add crates/gpui/examples/hello_world.rs
+          test "$(git diff --cached --name-only)" = crates/gpui/examples/hello_world.rs
+          test "$(git write-tree)" = 65a971faf23d28a84c822be2b53affe459d3bba2
+          git diff --cached --check
+      - uses: ./.github/actions/linux-deps
+      - name: Stock premultiplied and straight atlas upload controls
+        run: |
+          set -euo pipefail
+          for n in premultiplied_images_upload_their_own_pixels image_upload_borrows_opaque_pixels_with_clear_gaps; do
+            name=window::image_atlas::tests::$n
+            cargo test --locked -p gpui --lib "$name" -- --exact 2>&1 | tee "$RUNNER_TEMP/one.log"
+            grep -Fxq "test $name ... ok" "$RUNNER_TEMP/one.log"
+          done
+      - name: Check an actual native GPUI window and its Openbox titlebar pixels
+        run: |
+          set -euo pipefail
+          test "$(git write-tree)" = 65a971faf23d28a84c822be2b53affe459d3bba2
+          sudo apt-get install -y --no-install-recommends dbus-daemon openbox xvfb xauth xdotool python3-xlib python3-pil jq
+          cargo build --locked -p gpui --example hello_world --message-format=json-render-diagnostics > "$RUNNER_TEMP/example.jsonl"
+          exe=$(jq -r 'select(.reason=="compiler-artifact" and .target.name=="hello_world" and (.target.kind|index("example")) and .executable!=null)|.executable' "$RUNNER_TEMP/example.jsonl")
+          test -x "$exe"; unset DISPLAY WAYLAND_SOCKET WAYLAND_DISPLAY SWAYSOCK
+          timeout 150s dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24 -dpi 96 -nolisten tcp -noreset' /usr/bin/python3 -u "$RUNNER_TEMP/icon-check.py" "$exe"
