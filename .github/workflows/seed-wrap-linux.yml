@@ -1,0 +1,89 @@
+name: Validate seed wrapping (fork only)
+on:
+  push:
+    branches: [validation/seed-wrap-linux-20261223]
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false
+    name: ${{ matrix.variant }} / seed replay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: base
+            sha: 3bffe1ddb250290ec10e03d53522861fa1b37df5
+            tree: db85c6458b0ea8c4db06e4710c1288bc20f81688
+          - variant: candidate
+            sha: 21cb2d2d33b3c0b765f8c840e6188018dd19c597
+            tree: de79f4527666d2c8f2f85b25b2016d6408437492
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_OVERFLOW_CHECKS: 'true'
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - name: Verify the exact unmodified commit and tree
+        env:
+          COMMIT: ${{ matrix.sha }}
+          TREE: ${{ matrix.tree }}
+        run: |
+          git log -1 --format='%H %T %s'
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          test "$(git rev-parse HEAD^{tree})" = "$TREE"
+          test -z "$(git status --porcelain)"
+          rustc --version --verbose
+          cargo --version
+      - uses: ./.github/actions/linux-deps
+      - name: Compile the untouched stock target and a separate seed-value assertion
+        run: |
+          test ! -e crates/gpui_macros/tests/validation_seed_values.rs
+          cat > crates/gpui_macros/tests/validation_seed_values.rs <<'RUST'
+          #[test]
+          fn seed_values() {
+              let expected: Vec<u64> = std::env::var("EXPECTED_SEEDS").unwrap()
+                  .split(',').map(|v| v.parse().unwrap()).collect();
+              let (seeds, multiple) = gpui::calculate_seeds(1, &[]);
+              assert_eq!(seeds.collect::<Vec<_>>(), expected);
+              assert_eq!(multiple, expected.len() > 1);
+          }
+          RUST
+          cargo test --locked -j 3 -p gpui-macros --test test_result --test validation_seed_values --no-run --message-format=json-render-diagnostics > "$RUNNER_TEMP/seed-build.jsonl"
+          git diff --exit-code HEAD
+      - name: Check both boundary cases and the ordinary control
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+          records = map(json.loads, (Path(os.environ['RUNNER_TEMP']) / 'seed-build.jsonl').read_text().splitlines())
+          bins = {r['target']['name']: r['executable'] for r in records
+                  if r.get('reason') == 'compiler-artifact' and r.get('executable') and 'test' in r['target']['kind']}
+          names = {'test_result': 3, 'validation_seed_values': 1}
+          assert set(names) <= bins.keys(), bins
+          boundary = 2**64 - 1
+          for seed, count, expected in [(7, 2, '7,8'), (boundary, 1, str(boundary)), (boundary-1, 3, f'{boundary-1},{boundary},0')]:
+              for name, n in names.items():
+                  run = subprocess.run([bins[name], '--nocapture', '--test-threads=1'], stdout=subprocess.PIPE,
+                                       stderr=subprocess.STDOUT, text=True, timeout=90,
+                                       env=dict(os.environ, SEED=str(seed), ITERATIONS=str(count), EXPECTED_SEEDS=expected))
+                  log = run.stdout
+                  print(f'{os.environ["VARIANT"]} {name} SEED={seed} ITERATIONS={count} exit={run.returncode}\n{log}', flush=True)
+                  if os.environ['VARIANT'] == 'base' and seed != 7:
+                      expected_result = f'test result: FAILED. 0 passed; {n} failed; 0 ignored; 0 measured; 0 filtered out;'
+                      signature = r'panicked at (?:[^\n]*[\\/])?crates/gpui/src/seeds\.rs:\d+:\d+:\nattempt to add with overflow'
+                      assert run.returncode == 101 and expected_result in log and len(re.findall(signature, log)) == n, 'wrong baseline failure'
+                      print('::notice::Expected baseline failure reproduced in gpui/src/seeds.rs')
+                  else:
+                      expected_result = f'test result: ok. {n} passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;'
+                      assert run.returncode == 0 and expected_result in log, 'unexpected failure or missing tests'
+          PY
