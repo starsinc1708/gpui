@@ -1,0 +1,87 @@
+name: Diagnose initial Wayland window geometry (fork only)
+on:
+  push:
+    branches: [validation/first-partial-configure-9342fa79]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/first-partial-configure-9342fa79'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BASE: 9342fa7949aebdbb32a4f231badcfe356ed0a29c
+      BASE_TREE: 2e0f86e9659af1fbbfa88b397fa2f542ae81452d
+      TEST_TREE: a2eff2644db3a0879265eb2534e06c98988ce184
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out pinned upstream
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: ${{ env.BASE }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Apply exact test only
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          echo 'H4sIAAAAAAACA61VbW/aOhT+nl9hOqlKRAis5fbFXXc3UVYhbaOjbNVVhSw3ccBaSDLbATrEf7/HcQKBdkzTmg+Q2I/P2/Oc44CHIWo0xlwh2vQFVUw2x2nGSRpRFSZiSiIeZ4umFH7TvM3pY0TjoOlHnMWqCQcUMe+ekOjhBYxYPA7YArXb7J/zs+DB847O/PbpSRCg163WSbttNRqNF4nWqtfrLxPxu3eocXR+6h6juv47OUewEsZIsjggbAYo20L6mTIp6Zh5bKFgy6ZinE1hVzoXZl8m/nemvLngihEaRfZhccKx0MqqW/VX99r1yKqD9ZALiCKlQnEaET+JQz7OBCNzriZFcEQwyX8y20FLq64dZJIhnSnGy5si1zuodzJ3UbpwkQavLjbQIm2SikQlfhJJjBfBGGM5YVGEsXECtmCRyEyE1Gcu0h8qSSNIPNLGjLmIKTTNFDJn0CUaQiKdwgAEHzNfmdAhKDYWSaZrt2B+phJhH96PnIttQ/M8bjBU8JCkLCZm0a5ii7gAaDa9llcJ13a8LJ4Lmm6d4QHAC4THAwCVFSD6q0BSKZlQNbu2NszlhgfAlcD1/sapn0ynXNk7iIKu/Cdd2CD4ludoauxT/eZseybsR80uToJbpQk3dBsmtYmztYWTLQs6S7ZIoegsz/WpR/PqrAnkIZIqwJjFM4xnVJBE2gfXN1975Kr3/prcDPrDfqf/kdz1Bt0DR5dCJtOK9EqvYwbLSjyC1/sWyY6PXN3YLRe1Rhugfjweq4RAJwjb2dkJQbtkCqTBcYwBFTPy8AitsQsExiLIEeM335j/hrx9u654GQ4oleR0r0kqtVuRxq81kHdtpc233B9uBK8JTxPJQczuNsgEsLNY7SGMu9+GpNP//KF3/XXQJf2bTv+qm1cHmN7xWFa3sl6pya7W/z76ZyMvZP5Hgb/WUvAqVG5B9uSwQiyCUVVRWRFznlg+UQKq6G5y++jeT8YsH1mdss+rnstnzgM1wajlPt2aMD6eKGw0/3RbKn0bYTRjfu1+tANYub9KYjNYtDarhbv4w7qUY3wfq08qACIScAlBVn8b4+8nWzm11vybP7g1EEE8Ri3PO35GDQGXKVX+xN45Vw7x381wPSsiKtXmwtFfcMH+yOAis6EPtos06H4ht90hjMPPV/07ct3tf+oOB/8VTVC1Sn2V0WgzgbYTLoAsFdA3UVyr8GWm74fe4LbSZag4frlcLZar9bS9XOpw8b+rg0rhQz09Q5FMbRODl+vW2Ycw8i3a8ZnrqMC5ea2ALbuky0W3+jrIda2HfTn19e/I3Esr63+QEOfMkAoAAA==' | base64 -d | gzip -dc > "$RUNNER_TEMP/fixture.patch"
+          echo "6d2345f093a004db7e71fca5236f20e93ffce5145a04956895759454e1fcf172  $RUNNER_TEMP/fixture.patch" | sha256sum -c -
+          git apply --index "$RUNNER_TEMP/fixture.patch"
+          git diff --cached --check
+          test "$(git diff --cached --name-only)" = crates/gpui_platform_linux/src/linux/wayland/client/test_client.rs
+          test "$(git write-tree)" = "$TEST_TREE"
+          git diff --cached --stat
+      - uses: ./.github/actions/linux-deps
+      - name: Compile the real Wayland library suite once
+        run: |
+          set -euo pipefail
+          rustc -Vv
+          cargo test --locked -p gpui_platform_linux --no-default-features --features wayland --lib --no-run
+      - name: Verify the two stock controls, the ordered dispatch, and five real socket runs
+        run: |
+          set -euo pipefail
+          base=(cargo test --locked -p gpui_platform_linux --no-default-features --features wayland --lib)
+          "${base[@]}" -- --list > "$RUNNER_TEMP/list"
+          lookup() {
+            local -a matches
+            mapfile -t matches < <(grep -E "::${1}: test$" "$RUNNER_TEMP/list" | sed 's/: test$//')
+            test "${#matches[@]}" = 1 || return 1
+            printf '%s\n' "${matches[0]}"
+          }
+          for suffix in queued_resize_respects_compositor_constraints a_zero_dimension_of_a_configure_leaves_only_that_one_to_the_window; do
+            name=$(lookup "$suffix")
+            "${base[@]}" "$name" -- --exact 2>&1 | tee "$RUNNER_TEMP/control.log"
+            grep -Fxq "test $name ... ok" "$RUNNER_TEMP/control.log"
+            grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$RUNNER_TEMP/control.log"
+          done
+          name=$(lookup first_partial_configure_with_client_resize)
+          run_mode() {
+            local mode=$1 n=$2 rc=0 log="$RUNNER_TEMP/geometry-$1-$2.log"
+            local -a invocation=(env -u GPUI_DIAG_PROTOCOL_WIRE)
+            if [[ "$mode" == wire ]]; then invocation=(env GPUI_DIAG_PROTOCOL_WIRE=1); fi
+            "${invocation[@]}" "${base[@]}" "$name" -- --exact --nocapture > "$log" 2>&1 || rc=$?
+            cat "$log"
+            grep -Fxq 'running 1 test' "$log"
+            if [[ "$rc" == 0 ]]; then
+              grep -Fxq 'GPUI_FIRST_CONFIGURE content=1000x1000 geometry=Some([0, 0, 1000, 1000])' "$log"
+              grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$log"
+              echo "$mode $n: honored the compositor height, no loss observed."
+            else
+              test "$rc" = 101
+              grep -Fxq 'GPUI_FIRST_CONFIGURE content=1000x700 geometry=Some([0, 0, 1000, 700])' "$log"
+              grep -Eq '^test result: FAILED\. 0 passed; 1 failed; 0 ignored;' "$log"
+              grep -Fq 'panicked at crates/gpui_platform_linux/src/linux/wayland/client/test_client.rs:' "$log"
+              echo "$mode $n: replaced the compositor height 1000 with the pending client height 700."
+            fi
+          }
+          run_mode direct 1
+          for n in 1 2 3 4 5; do run_mode wire "$n"; done
+          echo '::notice::Diagnostic only: only socket results are evidence for the stock loop; direct callbacks alone do not prove an observable regression.'
