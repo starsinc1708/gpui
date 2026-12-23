@@ -1,0 +1,135 @@
+name: Compare stock Sway input on upstream and candidate (fork only)
+on:
+  push:
+    branches: [validation/first-partial-configure-sway-parity-bcd5cd24]
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/first-partial-configure-sway-parity-bcd5cd24'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      BASE: bcd5cd247dbe3feaf6269e4a375be50177758b11
+      BASE_TREE: 50ad2603975c36a33901bda02dda507b50700428
+      PRODUCT: 882f80db4ad894a8f5549f1753d994bd2b3191e1
+      PRODUCT_TREE: 8943aaba5167e031ca9a99d42db6a699fea1b3b1
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Fetch exact upstream
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: ${{ env.BASE }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: ./.github/actions/linux-deps
+      - name: Install same stock Sway tools
+        run: |
+          set -eu
+          sudo apt-get install -y --no-install-recommends dbus-daemon sway wtype wl-clipboard
+          dpkg-query -W dbus-daemon sway wtype wl-clipboard 'libwlroots*' xkb-data
+          rustc -Vv
+      - name: Run both stock suites on the same host, then compare
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          echo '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' | base64 -d | gzip -dc > "$RUNNER_TEMP/product.patch"
+          echo "f5b465d7eb54d3acbdac28c26d830c131204a3c59a1925582b5962778c687c36  $RUNNER_TEMP/product.patch" | sha256sum -c -
+          echo 'dHJlZSA4OTQzYWFiYTUxNjdlMDMxY2E5YTk5ZDQyZGI2YTY5OWZlYTFiM2IxCnBhcmVudCBiY2Q1Y2QyNDdkYmUzZmVhZjYyNjllNGEzNzViZTUwMTc3NzU4YjExCmF1dGhvciBDb2RleCA8Y29kZXhAb3BlbmFpLmNvbT4gMTc5ODAxNTkyNCAtMDUwMApjb21taXR0ZXIgQ29kZXggPGNvZGV4QG9wZW5haS5jb20+IDE3OTgwMTU5MjQgLTA1MDAKCmdwdWlfcGxhdGZvcm1fbGludXg6IEtlZXAgdGhlIGNvbXBvc2l0b3IgZGltZW5zaW9uIHdoZW4gcmVzaXppbmcgYSB3aW5kb3cgYXMgaXQgb3BlbnMK' | base64 -d > "$RUNNER_TEMP/exact-commit"
+          diffscript=.github/scripts/linux-window-tests.sh
+          run_stock() {
+            local side=$1 rc=0 log="$RUNNER_TEMP/$1.stock"
+            dbus-run-session -- bash "$diffscript" wayland > "$log" 2>&1 || rc=$?
+            printf '%s' "$rc" > "$RUNNER_TEMP/$side.rc"
+            echo "::group::Stock $side (exit=$rc)"
+            grep -E '^test result:|isolated_display_input_and_clipboard|timed out waiting for display events|panicked at|Sway did not|^error:|\[ERROR\]' "$log" || true
+            tail -n 8 "$log"
+            echo "::endgroup::"
+          }
+          run_stock upstream
+          git apply --index "$RUNNER_TEMP/product.patch"
+          test "$(git write-tree)" = "$PRODUCT_TREE"
+          test "$(git hash-object -t commit -w "$RUNNER_TEMP/exact-commit")" = "$PRODUCT"
+          test "$(git show -s --format=%P "$PRODUCT")" = "$BASE"
+          test "$(git rev-parse "$PRODUCT^{tree}")" = "$PRODUCT_TREE"
+          git diff --exit-code "$PRODUCT" --
+          git diff --quiet "$BASE" -- "$diffscript" crates/gpui_platform_linux/src/linux/platform/display_tests.rs
+          run_stock candidate
+          echo "Raw stock exit codes: upstream=$(cat "$RUNNER_TEMP/upstream.rc") candidate=$(cat "$RUNNER_TEMP/candidate.rc")"
+      - name: Probe the last external input event only if both suites time out at the same stock assertion
+        run: |
+          set -euo pipefail
+          for side in upstream candidate; do
+            log="$RUNNER_TEMP/$side.stock"
+            if ! grep -Fq 'panicked at crates/gpui_platform_linux/src/linux/platform/display_tests.rs:42:39:' "$log" || ! grep -Fxq 'timed out waiting for display events' "$log"; then
+              echo "No shared, exact input timeout for both configurations; no diagnostic instrumentation."
+              exit 0
+            fi
+          done
+          # Original comparison is complete. Trace only a third run on unchanged upstream.
+          git apply --index -R "$RUNNER_TEMP/product.patch"
+          test "$(git write-tree)" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          mkdir -p "$RUNNER_TEMP/sway-trace-bin"
+          export GPUI_PARITY_REAL_CARGO="$(command -v cargo)"
+          export GPUI_PARITY_TRACE_DIR="$RUNNER_TEMP"
+          cat > "$RUNNER_TEMP/sway-trace-bin/cargo" <<'SH'
+          #!/bin/bash
+          case " $* " in
+            *" isolated_display_input_and_clipboard "*)
+              export WAYLAND_DEBUG=client RUST_TEST_NOCAPTURE=1
+              ;;
+          esac
+          exec "$GPUI_PARITY_REAL_CARGO" "$@"
+          SH
+          for tool in wtype wl-paste; do
+            printf '#!/bin/bash\nprintf "%%s %%s\\n" %q "$*" >> "$GPUI_PARITY_TRACE_DIR/tools.trace"\nexec /usr/bin/%s "$@"\n' "$tool" "$tool" > "$RUNNER_TEMP/sway-trace-bin/$tool"
+          done
+          chmod +x "$RUNNER_TEMP/sway-trace-bin/"*
+          trace="$RUNNER_TEMP/upstream-diag.log"
+          rc=0
+          PATH="$RUNNER_TEMP/sway-trace-bin:$PATH" dbus-run-session -- bash .github/scripts/linux-window-tests.sh wayland > "$trace" 2>&1 || rc=$?
+          echo "Separate trace on unchanged upstream exit=$rc (not part of either stock outcome)"
+          if test -f "$RUNNER_TEMP/tools.trace"; then cat "$RUNNER_TEMP/tools.trace"; else echo 'No wtype or wl-paste subprocess observed'; fi
+          # Only protocol event names/counts from the isolated, synthetic input session,
+          # not payloads. The raw protocol log is neither uploaded nor printed.
+          python3 - "$trace" <<'PY'
+          import collections, re, sys
+          events=[]
+          rx=re.compile(r'\b((?:wl_keyboard|wl_data_device|wl_data_offer|wl_data_source|zwp_virtual_keyboard_v1|xdg_toplevel|xdg_surface)(?:@|#)\d+\.\w+)\(')
+          for line in open(sys.argv[1],errors='replace'):
+              for tag in rx.findall(line): events.append(re.sub(r'(?:@|#)\d+', '', tag))
+          print('protocol counts:', sorted(collections.Counter(events).items()))
+          print('last observed events:', ', '.join(events[-30:]))
+          PY
+      - name: Classify both unmodified stock outcomes without masking a failure
+        run: |
+          set -euo pipefail
+          for side in upstream candidate; do
+            rc=$(cat "$RUNNER_TEMP/$side.rc")
+            log="$RUNNER_TEMP/$side.stock"
+            if [[ "$rc" == 0 ]] && grep -Fq 'test linux::platform::display_tests::isolated_display_input_and_clipboard ... ok' "$log"; then
+              result=pass
+            elif [[ "$rc" == 101 ]] && grep -Fq 'test linux::platform::display_tests::isolated_display_input_and_clipboard ... FAILED' "$log" && grep -Fq 'panicked at crates/gpui_platform_linux/src/linux/platform/display_tests.rs:42:39:' "$log" && grep -Fxq 'timed out waiting for display events' "$log"; then
+              result=stock-input-timeout
+            else
+              result=other-failure
+            fi
+            printf '%s' "$result" > "$RUNNER_TEMP/$side.result"
+            echo "$side: $result (exit $rc)" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          bf=$(cat "$RUNNER_TEMP/upstream.result"); cf=$(cat "$RUNNER_TEMP/candidate.result")
+          if [[ "$cf" == pass ]]; then exit 0; fi
+          if [[ "$bf" == stock-input-timeout && "$cf" == stock-input-timeout ]]; then
+            echo '::error::The same stock input test timed out on clean upstream and the candidate. This is not a passing native input test.'
+          else
+            echo "::error::Not a shared, proven input timeout: upstream=$bf candidate=$cf"
+          fi
+          exit 1
