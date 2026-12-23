@@ -1,0 +1,88 @@
+name: Verify initial partial Wayland configure on Linux (fork only)
+on:
+  push:
+    branches: [validation/first-partial-configure-candidate-bcd5cd24]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/first-partial-configure-candidate-bcd5cd24'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      BASE: bcd5cd247dbe3feaf6269e4a375be50177758b11
+      BASE_TREE: 50ad2603975c36a33901bda02dda507b50700428
+      TEST_TREE: 2a1f97f6eb818fa74e1da4ba903dc66977e37b30
+      PRODUCT: 882f80db4ad894a8f5549f1753d994bd2b3191e1
+      PRODUCT_TREE: 8943aaba5167e031ca9a99d42db6a699fea1b3b1
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out pinned upstream
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: ${{ env.BASE }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify the base, then add only the shipping regression to it
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          echo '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' | base64 -d | gzip -dc > "$RUNNER_TEMP/product.patch"
+          echo "f5b465d7eb54d3acbdac28c26d830c131204a3c59a1925582b5962778c687c36  $RUNNER_TEMP/product.patch" | sha256sum -c -
+          git apply --index --include='crates/gpui_platform_linux/src/linux/wayland/client.rs' --include='crates/gpui_platform_linux/src/linux/wayland/client/test_client.rs' "$RUNNER_TEMP/product.patch"
+          git diff --cached --check
+          test "$(git write-tree)" = "$TEST_TREE"
+      - uses: ./.github/actions/linux-deps
+      - name: Install stock headless display tools
+        run: sudo apt-get install -y --no-install-recommends dbus-daemon sway wtype wl-clipboard
+      - name: Establish baseline RED with the exact real socket regression
+        run: |
+          set -euo pipefail
+          args=(--locked -p gpui_platform_linux --no-default-features --features wayland --lib)
+          name=linux::wayland::client::tests::a_queued_resize_keeps_the_dimension_from_the_first_configure
+          rustc -Vv
+          cargo test "${args[@]}" --no-run
+          rc=0
+          cargo test "${args[@]}" "$name" -- --exact > "$RUNNER_TEMP/red" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/red"
+          test "$rc" = 101
+          grep -Fxq "test $name ... FAILED" "$RUNNER_TEMP/red"
+          grep -Eq '^test result: FAILED\. 0 passed; 1 failed; 0 ignored;' "$RUNNER_TEMP/red"
+          grep -Eq '^ +left: Size \{ 1000px × 700px \}$' "$RUNNER_TEMP/red"
+          grep -Eq '^ +right: Size \{ 1000px × 1000px \}$' "$RUNNER_TEMP/red"
+      - name: Verify the exact candidate commit and tree
+        run: |
+          set -euo pipefail
+          git apply --index --include='crates/gpui_platform_linux/src/linux/wayland/window.rs' --include='release_notes/fixed/wayland-opening-resize.md' "$RUNNER_TEMP/product.patch"
+          test "$(git write-tree)" = "$PRODUCT_TREE"
+          echo 'dHJlZSA4OTQzYWFiYTUxNjdlMDMxY2E5YTk5ZDQyZGI2YTY5OWZlYTFiM2IxCnBhcmVudCBiY2Q1Y2QyNDdkYmUzZmVhZjYyNjllNGEzNzViZTUwMTc3NzU4YjExCmF1dGhvciBDb2RleCA8Y29kZXhAb3BlbmFpLmNvbT4gMTc5ODAxNTkyNCAtMDUwMApjb21taXR0ZXIgQ29kZXggPGNvZGV4QG9wZW5haS5jb20+IDE3OTgwMTU5MjQgLTA1MDAKCmdwdWlfcGxhdGZvcm1fbGludXg6IEtlZXAgdGhlIGNvbXBvc2l0b3IgZGltZW5zaW9uIHdoZW4gcmVzaXppbmcgYSB3aW5kb3cgYXMgaXQgb3BlbnMK' | base64 -d > "$RUNNER_TEMP/commit"
+          test "$(git hash-object -t commit -w "$RUNNER_TEMP/commit")" = "$PRODUCT"
+          test "$(git rev-parse "$PRODUCT^{tree}")" = "$PRODUCT_TREE"
+          test "$(git show -s --format=%P "$PRODUCT")" = "$BASE"
+          git diff --cached --check
+          git diff --exit-code "$PRODUCT" --
+          git status --porcelain
+          rustfmt --check --config skip_children=true crates/gpui_platform_linux/src/linux/wayland/{client.rs,client/test_client.rs,window.rs}
+          ./script/release-notes check
+      - name: Candidate GREEN and the full stock Wayland backend suite
+        run: |
+          set -euo pipefail
+          args=(--locked -p gpui_platform_linux --no-default-features --features wayland --lib)
+          name=linux::wayland::client::tests::a_queued_resize_keeps_the_dimension_from_the_first_configure
+          cargo test "${args[@]}" "$name" -- --exact 2>&1 | tee "$RUNNER_TEMP/green"
+          grep -Fxq "test $name ... ok" "$RUNNER_TEMP/green"
+          grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$RUNNER_TEMP/green"
+          cargo test "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/wayland"
+          for control in queued_resize_respects_compositor_constraints a_zero_dimension_of_a_configure_leaves_only_that_one_to_the_window a_resized_popup_gets_the_requested_size_with_its_shadow leaving_fullscreen_without_a_size_restores_the_windowed_one; do
+            grep -Fq "::$control ... ok" "$RUNNER_TEMP/wayland"
+          done
+          grep -Eq '^test result: ok\. [1-9][0-9]+ passed; 0 failed;' "$RUNNER_TEMP/wayland"
+      - name: Native window, lifecycle and isolated input suites under a real headless Sway
+        run: dbus-run-session -- bash .github/scripts/linux-window-tests.sh wayland
