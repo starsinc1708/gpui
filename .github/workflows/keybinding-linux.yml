@@ -1,0 +1,100 @@
+name: Validate empty keybindings (fork only)
+on:
+  push:
+    branches: [validation/keybinding-linux-20261223]
+permissions:
+  contents: read
+jobs:
+  stock:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CANDIDATE_SHA: 267183ad0d73bf0f848245798585c1a21fd96364
+      CANDIDATE_TREE: c98fd065b3577c9aa6a4f8fc9f9d7385ab8f529d
+      BASE_SHA: 9ab7d49337cd71bd4cdd82347ce3c6520b22be25
+      BASE_TREE: bbd8648c825a7494bec060bd0c35ee5f00c77d9e
+      CARGO_BUILD_JOBS: '3'
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the exact clean product trees
+        run: |
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$CANDIDATE_TREE"
+          test "$(git rev-parse HEAD^)" = "$BASE_SHA"
+          test "$(git rev-parse "$BASE_SHA^{tree}")" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          git log -2 --format='%H %T %s'
+      - uses: ./.github/actions/linux-deps
+      - name: Run stock Cargo baseline, candidate and library suite
+        run: |
+          raw="$RUNNER_TEMP/keybinding.source.sh"
+          run="$RUNNER_TEMP/keybinding.run.sh"
+          cat > "$raw" <<'REVIEWED_KEYBINDING_RUNNER'
+          #!/usr/bin/env bash
+          # Run only in an isolated Linux CI checkout of the exact candidate with fetch-depth: 0.
+          set -euo pipefail
+          export CARGO_TERM_COLOR=never CARGO_INCREMENTAL=0 RUST_BACKTRACE=0
+          export CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_DEV_DEBUG=0
+          C=44f8d791243ba6f9639fe774e36f8bb6ae436c50
+          B=9ab7d49337cd71bd4cdd82347ce3c6520b22be25
+          CASE=key_dispatch::tests::empty_bindings_do_not_hide_the_shortcut_for_an_action
+          root=$(git rev-parse --show-toplevel)
+          [[ $(git -C "$root" rev-parse HEAD) == "$C" && $(git -C "$root" rev-parse HEAD^) == "$B" ]]
+          [[ -z $(git -C "$root" status --porcelain) ]]
+          temp=$(mktemp -d "${RUNNER_TEMP:-/tmp}/gpui-empty-keys.XXXXXX")
+          temp=$(realpath -- "$temp")
+          export CARGO_TARGET_DIR="$temp/target"
+          artifacts="${EVIDENCE_DIR:-$temp/results}"
+          mkdir -p "$artifacts"
+          red="$temp/base"
+          git -C "$root" worktree add --detach "$red" "$B"
+          trap 'git -C "$root" worktree remove --force "$red" >/dev/null' EXIT
+          git -C "$root" diff "$B" "$C" -- crates/gpui/src/key_dispatch.rs | git -C "$red" apply -
+          test "$(git -C "$red" diff --name-only)" = crates/gpui/src/key_dispatch.rs
+          test "$(git -C "$red" hash-object crates/gpui/src/key_dispatch.rs)" = "$(git -C "$root" rev-parse "$C:crates/gpui/src/key_dispatch.rs")"
+          test "$(git -C "$red" hash-object crates/gpui/src/keymap/binding.rs)" = "$(git -C "$root" rev-parse "$B:crates/gpui/src/keymap/binding.rs")"
+          printf 'base=%s\ncandidate=%s\ntest=%s\n' "$B" "$C" "$CASE" | tee "$artifacts/inputs.txt"
+          rustc -Vv >>"$artifacts/inputs.txt"; cargo -V >>"$artifacts/inputs.txt"
+          set +e
+          (cd "$red" && cargo test --locked -p gpui --lib "$CASE" -- --exact) >"$artifacts/base.log" 2>&1
+          rc=$?; set -e
+          if ! { test "$rc" -eq 101 && grep -Fq 'running 1 test' "$artifacts/base.log" && grep -Fq "$CASE ... FAILED" "$artifacts/base.log" && grep -Fq 'left: ""' "$artifacts/base.log" && grep -Fq 'right: "ctrl-P"' "$artifacts/base.log" && grep -Fq '0 passed; 1 failed;' "$artifacts/base.log"; }; then
+            tail -50 "$artifacts/base.log"; echo "Base did not fail for the specified observable reason." >&2; exit 1
+          fi
+          # Remove only the local base GPUI artifacts; external dependencies stay warm.
+          (cd "$red" && cargo clean -p gpui)
+          cd "$root"
+          cargo test --locked -p gpui --lib "$CASE" -- --exact 2>&1 | tee "$artifacts/candidate-window.log"
+          grep -Fq "$CASE ... ok" "$artifacts/candidate-window.log"
+          grep -Fq '1 passed; 0 failed;' "$artifacts/candidate-window.log"
+          cargo test --locked -p gpui --lib -- --test-threads=2 2>&1 | tee "$artifacts/candidate-lib.log"
+          grep -Fq "$CASE ... ok" "$artifacts/candidate-lib.log"
+          grep -Eq '^test result: ok\. [1-9][0-9]* passed; 0 failed;' "$artifacts/candidate-lib.log"
+          grep -Fq 'platform::keystroke::tests::test_parse_greater_than_and_empty_keystroke ... ok' "$artifacts/candidate-lib.log"
+          grep -Fq 'platform::keystroke::tests::test_simulate_input_with_minus ... ok' "$artifacts/candidate-lib.log"
+          grep -Fq 'keymap::tests::test_keymap_disabled ... ok' "$artifacts/candidate-lib.log"
+          ./script/release-notes check | tee "$artifacts/release-notes.log"
+          git diff --check "$B" "$C"
+          REVIEWED_KEYBINDING_RUNNER
+          echo 'e12ec2ae82bf764121019b70f14766ca494d7b24f9ea3097871aa4878f57e594  '"$raw" | sha256sum -c -
+          # Only substitute the remote commit identity; the candidate tree and its parent were verified above.
+          sed "s/^C=44f8d791243ba6f9639fe774e36f8bb6ae436c50$/C=$CANDIDATE_SHA/" "$raw" > "$run"
+          grep -Fxq "C=$CANDIDATE_SHA" "$run"
+          EVIDENCE_DIR="$RUNNER_TEMP/keybinding-evidence" bash "$run"
+      - name: Show baseline and candidate evidence in this run's log
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP"
+          for f in inputs.txt base.log candidate-window.log candidate-lib.log; do
+            if test -f "keybinding-evidence/$f"; then
+              echo "::group::$f"
+              tail -n 40 "keybinding-evidence/$f"
+              echo '::endgroup::'
+            fi
+          done
