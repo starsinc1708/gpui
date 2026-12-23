@@ -1,0 +1,80 @@
+name: Verify straight X11 window icon colors
+# Native baseline 7f73dec9: run 51351359066, job 158647546293.
+on:
+  push:
+    branches: [validation/premul-x11-icon-green-7f73dec9]
+permissions:
+  contents: read
+jobs:
+  verify-icon:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/premul-x11-icon-green-7f73dec9'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+      BASE: 7f73dec971bfbb0be7742f8819d113a6368c4b44
+      CANDIDATE: 14c5f9d96283ffc879c12b3c02e7a8ae454cbee7
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: 7f73dec971bfbb0be7742f8819d113a6368c4b44
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Materialize reviewed product at exact base, commit and tree
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE"
+          test "$(git rev-parse HEAD^{tree})" = 4966e5e4cd7ddbdc228fd766db3db29f9184e851
+          printf %s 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 | base64 -d | gzip -dc > "$RUNNER_TEMP/product.patch"
+          test "$(sha256sum "$RUNNER_TEMP/product.patch" | cut -d' ' -f1)" = b3daaa65ffd85eca385d4b916c669c1df7a81446b652565bf881da434358910b
+          printf %s H4sIAAAAAAACA5WLSW4DIRAA77yiPxCre2AGiKIoko/5QG4WS+OgMIAwI/v5cZ6QU0mlqjmYIaLXxi7oI4fEAVem1SFxwmDl5hbcFtJKadHd4DpBJy2fqdXkk/foWWu1JGPIRiLpNrmZoLxSwh3zuw04t8gPeAt/+Gidq8un0PZ3IG0NypVQwQuuiOJp9zwn/+cR137kSy9upjb2S8n1eLzCJ3OHLyK45xrbHXJo9QZptB2iGz9cc71CH7wfZeZeMkcIrbRxE79upBa2EwEAAA== | base64 -d | gzip -dc > "$RUNNER_TEMP/commit"
+          test "$(sha256sum "$RUNNER_TEMP/commit" | cut -d' ' -f1)" = 523ea390073a51b5eb1cc4e4f88f4046a10fd27118f8247789e85532aebae70b
+          git apply --index "$RUNNER_TEMP/product.patch"
+          test "$(git write-tree)" = d0b78920bdecfec05e15a01ef0c936a206217447
+          obj=$(git hash-object -w -t commit "$RUNNER_TEMP/commit")
+          test "$obj" = "$CANDIDATE"; test "$(git rev-parse "$obj^")" = "$BASE"; test "$(git rev-parse "$obj^{tree}")" = d0b78920bdecfec05e15a01ef0c936a206217447
+          git checkout --detach "$obj"
+          test -z "$(git status --porcelain)"
+          git diff "$BASE" --check
+          ./script/release-notes check
+          rustfmt --edition 2024 --config skip_children=true --check crates/gpui_platform_linux/src/linux/x11/window.rs crates/gpui_platform_linux/src/linux/platform/display_tests.rs
+      - uses: ./.github/actions/linux-deps
+      - name: Install native X11 harness dependencies
+        run: sudo apt-get install -y --no-install-recommends dbus-daemon openbox xvfb xauth xdotool xclip x11-utils x11-xkb-utils python3-xlib python3-pil jq
+      - name: Full X11 backend tests
+        run: |
+          set -euo pipefail
+          dbus-run-session -- cargo test --locked -p gpui_platform_linux --no-default-features --features x11 --lib 2>&1 | tee "$RUNNER_TEMP/backend.log"
+          grep -Eq 'test result: ok\. [1-9][0-9]+ passed; 0 failed;' "$RUNNER_TEMP/backend.log"
+      - name: Stock private X11 display, numeric CARDINAL regression, window lifecycle and managed native tests
+        run: |
+          set -euo pipefail
+          timeout 20m dbus-run-session -- bash .github/scripts/linux-window-tests.sh x11 2>&1 | tee "$RUNNER_TEMP/stock-x11.log"
+          grep -E 'test .*isolated_display_input_and_clipboard \.\.\. ok' "$RUNNER_TEMP/stock-x11.log"
+          test "$(grep -Ec 'test result: ok\. [1-9][0-9]* passed; 0 failed;' "$RUNNER_TEMP/stock-x11.log")" -ge 4
+      - name: Stock image atlas controls, then same example on the reviewed product
+        run: |
+          set -euo pipefail
+          for n in premultiplied_images_upload_their_own_pixels image_upload_borrows_opaque_pixels_with_clear_gaps; do
+            name=window::image_atlas::tests::$n
+            cargo test --locked -p gpui --lib "$name" -- --exact 2>&1 | tee "$RUNNER_TEMP/one.log"
+            grep -Fxq "test $name ... ok" "$RUNNER_TEMP/one.log"
+          done
+      - name: Verify that both Openbox icons and both in-app previews are pixel-identical
+        run: |
+          set -euo pipefail
+          printf %s H4sIAAAAAAACA7VVTY/bNhC9+1ewOhRUoAr2NlmkbHaBtJsGe2mCLIICDQKBpkYyEYpkKcrWtvZ/71CibdnxIr2UgC2S88GZN+SbrgVS204y9s+M4HhtbUZ+qR2/b3gNODWdLtuM/Gq0h95nZNj/zfEGhffamzcKGtAo+AC6BLf/RvM/pC7NJhtcj/O9w3F1B8I47qXRh613Ni5Luc6IbOqMWAeqK4GxZzjvM+LqZUZa+Tdks93Psy6mUFjFfWVcwxi3Vkkx+B3lrS8xw/ZRC8ZeO5ERLxv0d9eNh6OXWetdJzx572AtYUNR69UkldsUVWRjVcyP4EF7XTJCV2niBhn9vuk8aUFVGSkYGVYRiMM64vnqAbVuU/LDLRmcTxCNXsNAJGh6WIWRh+yLqlPqXIBQYUprON9f1hRho/N+Poz0TCxWUpX0ZC8MhJ+GRPJ5LpTR6DX9Smew58vWqM6fH3uQe2Op7eniKn/Kg4LKf0MlJB1Urp+jSnai89/S+RrI/yGBn66/mcDiaZVJnaoq1OlSnrvZbjbD+9ZwqWkab4oCTxpTArkZrzvoNb4EV7c0zbVf0UWad3rjuKV4l/cG1EGZEa7siqdo2HAvVoOXnLcFPomD9zASoYC7hNzcEjrPyHwSW2Is/6uDUXb14kVG8G8qR19c1iufkC1JHFjgfqK8uHo5Vf4CNkpRcC4tgsByLcV3NOk09BaEh3KIOol6u2OGy0cPLab2KUSM3HHI93M+hoHVIM/I4nqCihRGo4msIqA3+5COWBw4krEvALZAjmo65SUSD5ToEqPG33B4rBkBhUx00UPlTFMscX3RcPi/UDsb6eeGIFkxppG1JowVvVaBqlv66cjbkxDkoDiku3/fR5xLZJJHRvYcydifbz68i/B+TmMcE6bFa+Y6TRuzBrIVfSQ6bCjbyYlDRYYWgGGPvYAxgXQHWBj6O4YwMnt4JT9ezfM0MD5dPJ+HF09EH48NQ/S5saCLzUCtp4/9pJVMjt+P0aYYI2HkwTRAp/2JsXGFMY065+9w4qQ89rATT5PextgDuDW4C04C9tHsUMWwd+nAPL+DiuMtY6wcJ2dstTu12W5i1xH99kkQ8hZ8xLDw0iugydv3H+/HNyBMY7mTrdHJBPlJBUK422J7aJvxTqZPxnUU5CV4LlYF12WhTF2Ac/S8wFxgL+PIyticIYp2+N3N/gXV7oXeuQgAAA== | base64 -d | gzip -dc > "crates/gpui/examples/hello_world.rs"
+          test "$(sha256sum "crates/gpui/examples/hello_world.rs" | cut -d' ' -f1)" = 48d96b5ccdaddb6ab2aaef601873b0826a561d51bdaf228ea04a41511d0ffd3e
+          printf %s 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 | base64 -d | gzip -dc > "$RUNNER_TEMP/icon-check.py"
+          test "$(sha256sum "$RUNNER_TEMP/icon-check.py" | cut -d' ' -f1)" = 826175c7cffc95d2d6a98b83deb461410a35e12ee01d5a6894a36ce62b908abf
+          git add crates/gpui/examples/hello_world.rs
+          test "$(git write-tree)" = ecaab68e43a337de69d6a13a239a4303259b83ef
+          cargo build --locked -p gpui --example hello_world --message-format=json-render-diagnostics > "$RUNNER_TEMP/example.jsonl"
+          exe=$(jq -r 'select(.reason=="compiler-artifact" and .target.name=="hello_world" and (.target.kind|index("example")) and .executable!=null)|.executable' "$RUNNER_TEMP/example.jsonl")
+          test -x "$exe"; unset DISPLAY WAYLAND_SOCKET WAYLAND_DISPLAY SWAYSOCK
+          timeout 150s dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24 -dpi 96 -nolisten tcp -noreset' /usr/bin/python3 -u "$RUNNER_TEMP/icon-check.py" "$exe"
