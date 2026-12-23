@@ -1,0 +1,158 @@
+name: Validate exact outside clicks (fork only)
+on:
+  push:
+    branches: [validation/clip-out-candidate-linux-20261223]
+permissions:
+  contents: read
+
+jobs:
+  stock:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      CANDIDATE_SHA: 37dda0419387bd673f9618afefe570fa08b371d7
+      CANDIDATE_TREE: 056ce8ed8b238301f8ab33f707425d96cfe1270f
+      BASE: af8a6eec880781a945edcd15eb520aeef3541493
+      BASE_TREE: caf9bdf031c6f2c3bf8b9fdb377008b7fbd00a08
+      BASE_TESTS_TREE: 225972c8961b39e481c8afcc56dea85d357843c5
+      TEST_SRC: crates/gpui/src/elements/interactivity.rs
+      PATCH_HASH: 1d2b3c81921b440aadc2654daa53a6e6bc1bd670a950cc2e68c7d17734b7242a
+      CARGO_TERM_COLOR: never
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG_ASSERTIONS: 'true'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      RUST_BACKTRACE: '0'
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Pin both trees, the single parent, and every changed path
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+          test "$(git show -s --format=%P HEAD)" = "$BASE"
+          test "$(git rev-parse "$BASE^{tree}")" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          diff -u <(printf '%s\n' "$TEST_SRC" crates/gpui/src/window.rs crates/gpui/src/window/frame_records.rs release_notes/fixed/fractional-outside-click.md) <(git diff --name-only "$BASE" HEAD)
+          git diff --check "$BASE" HEAD
+          git log -2 --format='%H %T %s'
+
+      - uses: ./.github/actions/linux-deps
+      - name: Assemble test-only tree on unchanged production parent
+        run: |
+          set -euo pipefail
+          git switch --detach "$BASE"
+          echo 'H4sIAAAAAAACA81W227jNhB991dwt0AhwbIs2Vrfkhq7DbZAge5LWqAPQUBQ4sgmSouqSNlu6/x7h5Ic32MHfakQxCI1MzycMzwcLtKUdDozYQjrJgUzoLuzvBRdXSRdkLCAzOiuyAwULDFiKcxffqFJfLttS2Qc1iQNRikfj+N43ON8yHgEMUQjlvT6vaQ/DPusz8IhDyLfHwcp8HHQG43SiPGYhUEUjQfjoB+wYY+HYcASHqXDiIRBMIiiVqfTeQ/2Vrvdfhf+z59JZzQOB96AtKvfYY/g3EJxghGMJv+0yPZhWkNhPjjJ2ucQlzMaqzLj2vlolJJG5B9dX2iq1QIc172r/V5apNW2L989WTSTiY36XE+lGa5TaqBcrTKqSkNxoKmZA9VsATStkKqMSZpIkVPgM6BM050TQpmQ7xelIb9h2C95/qBwg2vjIuz2FrY2RZkY8pMAyffn7SMyLThMyGNy/wBS3se4k+nUOzRCZFesXlrt3UAsckkeAQujIKkqzi+Mey8qE6eCr0GmHqHNZn7HqlKr3bjZ1f2vaDV1SWdar/FzZtTXmtnj8PaRYJr9kR+qBfx65CdSZUjR3XmXZrdbn2b4hhMXS8c9nbaPv3LytRMOfPeSwdwa9HuXDWJVYJaotHaf/ME1u8LaBf7oml2ipCqc6pxMJqu5MLZmL7ioJRSpVCs6F5xDdnGzyVxI7pz/eCVRrzFYrJUsLZorhkblNLhqJSE1N5itrrBwM127nGX7x/Sbff2xNEZlk8kviMnDk78EsqFY5Pi3aQrV12AcPK7wvvhWO5yjgNu63UX0zof8v7BpM9sLrmf2Rkq1+BtuJitJZMkR5W0perkgfAeC85hMJhmsHCuY9VvKpAZ3X0EO5eZWDwcJTtYueuBFxDinq0ou6VKgy6Zm/02xP5TBS2J/JHz7ar+PCDGUOUcZcTarRrZZnm+O166/2WqkOmESLze821CBQr/36VhUG1tesJWDsVyEAKyoXu8uoLB5KUCX0mBansKR75FwjP+woJ79BcudDYelSICuT5BZ11xpYW9adM4V9gi2cLYOpEsqkB6xUm6r6QguZkCLRSkxB/tnfhvTI2dO/zfFRSqg0Eh0ld7rQcv8P4Z0Gt4LyCVLoKku75Xow3n3QqbrJojCnx+cOuEeeaoExiPbgHUEj1SyczR8trF20bpd8iUj9oKRSK/IZkSLWNrfWKrkD02wGdqeKSm0gQwKj8TYEwhNMrU7Ptau6fL8g+I8R81hXl4Zx7I5ILsX+SeqeZr44+9HLOx9v5DGLS8zVOo9OqrhXvoOxcAKDzntK8n5vjIVyBXFO8P2lraXzIHTnCEAlVKW0SZzb7WT5KidfKijONuesLSCO50ivn8BhhPcbnYMAAA=' | base64 --decode | gzip -dc > "$RUNNER_TEMP/test.patch"
+          echo "$PATCH_HASH  $RUNNER_TEMP/test.patch" | sha256sum -c -
+          git apply --index "$RUNNER_TEMP/test.patch"
+          test "$(git diff --cached --name-only)" = "$TEST_SRC"
+          test "$(git write-tree)" = "$BASE_TESTS_TREE"
+          git diff --cached --check
+          git diff --quiet
+          python3 - <<'PY'
+          from pathlib import Path
+          import os,subprocess
+          p=os.environ['TEST_SRC']; current=Path(p).read_text()
+          final=subprocess.check_output(['git','show',os.environ['CANDIDATE_SHA']+':'+p]).decode()
+          def case(s):
+              start='    #[gpui::test]\n    fn mouse_down_out_uses_the_same_fractional_clip_edge_as_mouse_down'
+              end='    #[gpui::test]\n    fn mouse_down_out_fires_on_the_clipped_part_of_an_element'
+              assert s.count(start)==s.count(end)==1 and s.index(start)<s.index(end)
+              return s[s.index(start):s.index(end)]
+          assert case(current)==case(final)
+          PY
+          rustc -Vv
+          cargo -V
+          cargo test --locked -p gpui --lib --no-run
+          cargo test --locked -p gpui --lib -- --list > "$RUNNER_TEMP/list"
+          cat >"$RUNNER_TEMP/exact-tests.sh" <<'SH'
+          name() {
+            local -a found
+            mapfile -t found < <(grep -E "::${1}: test$" "$RUNNER_TEMP/list" | sed 's/: test$//')
+            test "${#found[@]}" = 1 || return 1
+            printf '%s\n' "${found[0]}"
+          }
+          green() {
+            local full log
+            full=$(name "$1")
+            log="$RUNNER_TEMP/$1.log"
+            cargo test --locked -p gpui --lib "$full" -- --exact 2>&1 | tee "$log"
+            grep -Fxq "test $full ... ok" "$log"
+            grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$log"
+          }
+          SH
+
+      - name: RED must lose the edge click while both neighboring pixels and old controls work
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/exact-tests.sh"
+          green mouse_down_out_fires_on_the_clipped_part_of_an_element
+          green test_nested_fractional_clips_keep_exact_hitbox_edges
+          green mouse_down_out_is_suppressed_while_window_prompt_is_active
+          full=$(name mouse_down_out_uses_the_same_fractional_clip_edge_as_mouse_down)
+          rc=0; log="$RUNNER_TEMP/unchanged-red.log"
+          cargo test --locked -p gpui --lib "$full" -- --exact >"$log" 2>&1 || rc=$?
+          cat "$log"
+          test "$rc" = 101
+          grep -Fxq "test $full ... FAILED" "$log"
+          grep -Eq '^test result: FAILED\. 0 passed; 1 failed; 0 ignored;' "$log"
+          grep -Fq "panicked at $TEST_SRC:8974:" "$log"
+          grep -Eq '^ +left: \[\(true, false\), \(false, false\), \(false, true\)\]$' "$log"
+          grep -Eq '^ +right: \[\(true, false\), \(false, true\), \(false, true\)\]$' "$log"
+
+      - name: Restore and compile the exact candidate
+        run: |
+          set -euo pipefail
+          git restore --source=HEAD --staged --worktree -- "$TEST_SRC"
+          git switch --detach "$CANDIDATE_SHA"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git write-tree)" = "$CANDIDATE_TREE"
+          test -z "$(git status --porcelain)"
+          cargo test --locked -p gpui --lib --no-run
+          cargo test --locked -p gpui --lib -- --list > "$RUNNER_TEMP/list"
+
+      - name: GREEN clicks, overlap, ordinary clips, prompts and touch controls
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/exact-tests.sh"
+          for test in mouse_down_out_uses_the_same_fractional_clip_edge_as_mouse_down mouse_down_out_fires_on_the_clipped_part_of_an_element test_nested_fractional_clips_keep_exact_hitbox_edges mouse_down_out_is_suppressed_while_window_prompt_is_active touch_pan_and_cancel_do_not_fire_mouse_down_out overlapping_hitboxes_respect_hover_and_scroll_boundaries; do
+            green "$test"
+          done
+
+      - name: Full stock library suite and project checks
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/green-full.log"
+          cargo test --locked -p gpui --lib -- --test-threads=3 2>&1 | tee "$log"
+          source "$RUNNER_TEMP/exact-tests.sh"
+          probe=$(name mouse_down_out_uses_the_same_fractional_clip_edge_as_mouse_down)
+          grep -Fxq "test $probe ... ok" "$log"
+          grep -Eq '^test result: ok\. [1-9][0-9]+ passed; 0 failed; [0-9]+ ignored; 0 measured; 0 filtered out;' "$log"
+          rustfmt --check --edition 2024 --config skip_children=true "$TEST_SRC" crates/gpui/src/window.rs crates/gpui/src/window/frame_records.rs
+          ./script/release-notes check
+          git diff --check "$BASE" "$CANDIDATE_SHA"
+          test -z "$(git status --porcelain)"
+
+      - name: Additional non-PR check for a custom element supplying its own hitbox at paint
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain)"
+          echo 'H4sIAAAAAAACA7VXbW/bNhD+7l/BdkAhwbIsv9tKGnQJOqzA2g9pgX0IAoImqYQYJWoiZXtr/N93FKXEduKXBBg/2CL13PHu+NwdxUSSoE7nThhEurQghuvuXV6Kri5ol0ue8szorsgMLwg1YiHMP2Gh0fx0bEtkjK/QcJLQ2ZSNBpNhNBv0ecRor5cMk+mU8gGZTMfjKJlE/WEYzvo8iSbTIekTNhjMB4T3E8aiUT8azCbzyZTO+aTHSA/1omg8HLY6nc5rbG+12+1X2f/pE+pMZ71ZMEbt6n8yQrCWKoZAg9HoZws1g2jNC/POo6uQ8Xl5h+eqzJj23hulpBH5ez8UGmuVcs/3z5zcuoVabfvwy421Jo6t1lu3lGSICXKXKW0ExbTURqU4J2AjLjXX2NxzrMs8l4IzfC/MXK0wyRhOif4LjIjRh7Q06Aco/DXPrxS4tjI+GNxuDNamKKlBV5XmzRd2FJyqgnEWo2t6fsWlPJ+DGxcXwTaMM2EOgtat9tNEpLlE1xxIUaBEFXu2BseLCuNVHmgukwDh2p8/gVJq+TSvHTv/DqgLH3Uu3CZfMqM+u2PdVW+H5ObRQ/Sx2iJs5iGVKoMzOntZzHncCLnZAREmFp7/fNmOcOnlK683Dv19gHsLGPT3A+bW4gJLixuF42O4wuKicHoMR5VUhVelSRwvgVuWsntE1IIXiVRLoCBjPNvrLL0Xknkvv7Sj3o2SbEH0AZwdDy61ArRs2PDw0invDocORWYTtU4Zr1H1ezW95PdkIVQRx99UkRLpH9a6Dg6/TyE6T9a6HZ+sJnl+kt2WdpbrrgYA9ZyiA6x7FtxKMqQ2WaB+2BIROqvQx+PSdlxW6DjOOLBWQRGquDsI/QDZhwg4GiAt/uXVer08gtVTzLO1wGuioznPfCQydPO41KQmaPWcK0Gdh/7tKQHcDOJWjYdYftmcxzHjCSmlOSmqVUnbahkqw6mC6ozhfDOsSuM5BmCgaMVS61youfGg9nL/bZtUPcA7TdKOb8CS4H+D1+Q+XeC77YAf3NH6r5Crs+Z0AUivV6Cfzujn+kSxU45v/fYCcqD2hGSulSxtXT4AMirH0UGE5Ik5AmlyumpDe6zdkV/vaf87XfeaunJiLw7uKSFSb2fFVsc9VcCDc6QrHyTgLkYYw446eCFA5MEd8rFbz+5tYM+9Z7v/b957No0CM8qcQX/zHg7V/ro/QXnAmhLJcQI5D424F/ZHu1yrsawgSw90+WACJ0X1eLbHChd+DdUNInPTm4QB6k3tzyy8DVOSew+rZyZZGWLxjzV/hbqoMsgVfsuKHdPAWy3SUoK/G9XQIyZAX+30sjRGZXH8B5DPLjGRCF7Y3lIF8bi6Mn+zMu/xXAueS0J5TaGmn+ws+3tC6e76mP/9znMRDaBbVSIBahQ286rSw9T+17PbRpdND/T8/t9cg7d7yca1n6RAjqojqIxITKXIMWd3HBO9GfIDXwFo5yvgN8Elg/X/ACv3oOwVDgAA' | base64 --decode | gzip -dc > "$RUNNER_TEMP/custom.patch"
+          echo "82a860836cd224dfb0427f92acbe3e07c2ac5e3cc6d2a605add17907a6e7fe23  $RUNNER_TEMP/custom.patch" | sha256sum -c -
+          git apply --index "$RUNNER_TEMP/custom.patch"
+          test "$(git diff --cached --name-only)" = "$TEST_SRC"
+          test "$(git write-tree)" = 9cd9d57465acb58e2618da98b5fed062bcf5c1b6
+          cargo test --locked -p gpui --lib -- --list > "$RUNNER_TEMP/list"
+          source "$RUNNER_TEMP/exact-tests.sh"
+          green diagnostic_custom_paint_uses_the_supplied_hitbox_and_mask
+          git restore --source=HEAD --staged --worktree -- "$TEST_SRC"
+          test "$(git write-tree)" = "$CANDIDATE_TREE"
+          test -z "$(git status --porcelain)"
