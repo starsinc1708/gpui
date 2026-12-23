@@ -1,0 +1,213 @@
+name: Verify PR 1308 after Wayland resize throttling (fork only)
+on:
+  push:
+    branches: [validation/wayland-opening-resize-post1295]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/wayland-opening-resize-post1295'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      BASE: b6c4d2d8d9e0173459d0c9c9499ea091a055c5b6
+      BASE_TREE: db630df8dd7c7586e21c4920b9d536e3eacf4853
+      TEST_TREE: 0e3b50d1c572e9df750e2beb578de641b2f8653b
+      PRODUCT: a94ca04f9a963a68910bd87ae90a360355fcd104
+      PRODUCT_TREE: 32f4574a000c9432ae8c357e7b211d61dad75690
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out pinned upstream
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: ${{ env.BASE }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify the base, then add only the shipping regression to it
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          echo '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' | base64 -d | gzip -dc > "$RUNNER_TEMP/product.patch"
+          echo "6f36b9ec7876351c93201c0b64d7ef7ff8c3f4e6e9e177667123b60d29bc080c  $RUNNER_TEMP/product.patch" | sha256sum -c -
+          git apply --index --include='crates/gpui_platform_linux/src/linux/wayland/client.rs' --include='crates/gpui_platform_linux/src/linux/wayland/client/test_client.rs' "$RUNNER_TEMP/product.patch"
+          git diff --cached --check
+          test "$(git write-tree)" = "$TEST_TREE"
+      - uses: ./.github/actions/linux-deps
+      - name: Establish baseline RED with the exact real socket regression
+        run: |
+          set -euo pipefail
+          args=(--locked -p gpui_platform_linux --no-default-features --features wayland --lib)
+          name=linux::wayland::client::tests::a_queued_resize_keeps_the_dimension_from_the_first_configure
+          rustc -Vv
+          cargo test "${args[@]}" --no-run
+          rc=0
+          cargo test "${args[@]}" "$name" -- --exact > "$RUNNER_TEMP/red" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/red"
+          test "$rc" = 101
+          grep -Fxq "test $name ... FAILED" "$RUNNER_TEMP/red"
+          grep -Eq '^test result: FAILED\. 0 passed; 1 failed; 0 ignored;' "$RUNNER_TEMP/red"
+          grep -Eq '^ +left: Size \{ 1000px × 700px \}$' "$RUNNER_TEMP/red"
+          grep -Eq '^ +right: Size \{ 1000px × 1000px \}$' "$RUNNER_TEMP/red"
+      - name: Verify the exact candidate commit and tree
+        run: |
+          set -euo pipefail
+          git apply --index --include='crates/gpui_platform_linux/src/linux/wayland/window.rs' --include='release_notes/fixed/wayland-opening-resize.md' "$RUNNER_TEMP/product.patch"
+          test "$(git write-tree)" = "$PRODUCT_TREE"
+          echo 'dHJlZSAzMmY0NTc0YTAwMGM5NDMyYWU4YzM1N2U3YjIxMWQ2MWRhZDc1NjkwCnBhcmVudCBiNmM0ZDJkOGQ5ZTAxNzM0NTlkMGM5Yzk0OTllYTA5MWEwNTVjNWI2CmF1dGhvciBDb2RleCA8Y29kZXhAb3BlbmFpLmNvbT4gMTc5ODAyMDY4MyAtMDUwMApjb21taXR0ZXIgQ29kZXggPGNvZGV4QG9wZW5haS5jb20+IDE3OTgwMjA2ODMgLTA1MDAKCmdwdWlfcGxhdGZvcm1fbGludXg6IEtlZXAgdGhlIGNvbXBvc2l0b3IgZGltZW5zaW9uIHdoZW4gcmVzaXppbmcgYSB3aW5kb3cgYXMgaXQgb3BlbnMK' | base64 -d > "$RUNNER_TEMP/commit"
+          test "$(git hash-object -t commit -w "$RUNNER_TEMP/commit")" = "$PRODUCT"
+          test "$(git rev-parse "$PRODUCT^{tree}")" = "$PRODUCT_TREE"
+          test "$(git show -s --format=%P "$PRODUCT")" = "$BASE"
+          git diff --cached --check
+          git diff --exit-code "$PRODUCT" --
+          git status --porcelain
+          rustfmt --check --config skip_children=true crates/gpui_platform_linux/src/linux/wayland/{client.rs,client/test_client.rs,window.rs}
+          ./script/release-notes check
+      - name: Candidate GREEN and the full stock Wayland backend suite
+        run: |
+          set -euo pipefail
+          args=(--locked -p gpui_platform_linux --no-default-features --features wayland --lib)
+          name=linux::wayland::client::tests::a_queued_resize_keeps_the_dimension_from_the_first_configure
+          cargo test "${args[@]}" "$name" -- --exact 2>&1 | tee "$RUNNER_TEMP/green"
+          grep -Fxq "test $name ... ok" "$RUNNER_TEMP/green"
+          grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$RUNNER_TEMP/green"
+          cargo test "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/wayland"
+          for control in throttled_resize_configure_applies_and_acks_on_next_frame non_throttled_configure_cancels_deferred_resize_configure throttled_resize_configure_defers_state_mutations_until_frame queued_resize_respects_compositor_constraints a_zero_dimension_of_a_configure_leaves_only_that_one_to_the_window a_resized_popup_gets_the_requested_size_with_its_shadow leaving_fullscreen_without_a_size_restores_the_windowed_one; do
+            grep -Fq "::$control ... ok" "$RUNNER_TEMP/wayland"
+          done
+          grep -Eq '^test result: ok\. [1-9][0-9]+ passed; 0 failed;' "$RUNNER_TEMP/wayland"
+      - name: Exercise the rebased candidate with the same real hello_world niri example
+        run: |
+          set -euo pipefail
+          test "$(git write-tree)" = "$PRODUCT_TREE"
+          python3 - <<'PY'
+          import pathlib
+          p=pathlib.Path("crates/gpui/examples/hello_world.rs")
+          s=p.read_text()
+          for old,new in [
+              ("window_bounds: Some(WindowBounds::Windowed(bounds)),","app_id: Some(\"gpui-initial-resize-demo\".into()),\n                window_bounds: Some(WindowBounds::Windowed(bounds)),"),
+              ("|_, cx| {\n                cx.new", """|window, cx| {
+                          eprintln!("GPUI_REQUEST 720x440");
+                          window.resize(size(px(720.), px(440.)));
+                          window.on_next_frame(|window, _| {
+                              window.on_next_frame(|window, _| {
+                                  let s = window.bounds().size;
+                                  eprintln!("GPUI_VISIBLE {}x{}", f32::from(s.width), f32::from(s.height));
+                              });
+                          });
+                          cx.new""")]:
+              assert s.count(old)==1,old
+              s=s.replace(old,new)
+          p.write_text(s)
+          PY
+          test "$(git diff --name-only)" = crates/gpui/examples/hello_world.rs
+          git diff -- crates/gpui/examples/hello_world.rs
+      - name: Install stock private X display and image inspection tooling
+        run: sudo apt-get install -y --no-install-recommends dbus-daemon xvfb xauth x11-apps imagemagick jq fonts-dejavu-core python3-pil
+      - name: Build the real application example
+        run: |
+          set -euo pipefail
+          cargo build --locked -p gpui --example hello_world --message-format=json-render-diagnostics > "$RUNNER_TEMP/cargo.jsonl"
+          exe=$(jq -r 'select(.reason=="compiler-artifact" and .target.name=="hello_world" and (.target.kind|index("example")) and .executable!=null)|.executable' "$RUNNER_TEMP/cargo.jsonl")
+          test -x "$exe"
+          printf '%s\n' "$exe" > "$RUNNER_TEMP/demo.path"
+      - name: Fetch the signed Fedora niri package and libraries into a separate distro container
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/niri.Containerfile" <<'DOCKER'
+          FROM registry.fedoraproject.org/fedora@sha256:b8670ec4ae7a81d1494fc7e40e1aa8a4fc6b26646441ec48a162857456b90d86
+          RUN dnf -y --setopt=gpgcheck=1 --setopt=install_weak_deps=False install niri-26.04-3.fc44 mesa-dri-drivers mesa-libEGL mesa-libGL libX11 libXi libXcursor libXrandr libxkbcommon-x11 && rpm -q niri && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix && dnf clean all
+          DOCKER
+          docker build --tag niri-private-example:26.04 - < "$RUNNER_TEMP/niri.Containerfile"
+          docker run --rm --network none --cap-drop ALL niri-private-example:26.04 niri --version
+      - name: Observe actual niri partial configure, visible geometry and rendered pixels
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/niri-demo" <<'SH'
+          set -euo pipefail
+          unset WAYLAND_DISPLAY WAYLAND_SOCKET NIRI_SOCKET
+          export XDG_RUNTIME_DIR
+          XDG_RUNTIME_DIR=$(mktemp -d)
+          chmod 700 "$XDG_RUNTIME_DIR"
+          mkdir "$XDG_RUNTIME_DIR/home"
+          cat > "$XDG_RUNTIME_DIR/demo.kdl" <<'KDL'
+          layout {
+              gaps 0
+              border { off; }
+              focus-ring { off; }
+              default-column-width {}
+          }
+          animations { off; }
+          KDL
+          display_n=${DISPLAY#*:}
+          case "$display_n" in ''|*[!0-9]*) exit 2;; esac
+          sock="/tmp/.X11-unix/X$display_n"
+          test -S "$sock"; test -f "$XAUTHORITY"
+          container="gpui-niri-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          cleanup() {
+            if test -n "${demo:-}"; then kill "$demo" 2>/dev/null || true; fi
+            docker logs --tail 12 "$container" 2>&1 || true
+            docker rm -f "$container" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker run -d --name "$container" --network none --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --hostname "$(hostname)" \
+            -v "$sock:$sock:ro" -v "$XAUTHORITY:/tmp/host.xauth:ro" -v "$XDG_RUNTIME_DIR:/xdg" \
+            -e DISPLAY -e XAUTHORITY=/tmp/host.xauth -e XDG_RUNTIME_DIR=/xdg -e HOME=/xdg/home -e LIBGL_ALWAYS_SOFTWARE=1 \
+            niri-private-example:26.04 niri -c /xdg/demo.kdl >/dev/null
+          for _ in {1..160}; do
+            wl=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'wayland-*' -print -quit)
+            ipc=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'niri*.sock' -print -quit)
+            [[ -z "$wl" || -z "$ipc" ]] || break
+            test "$(docker inspect -f '{{.State.Running}}' "$container")" = true || exit 1
+            sleep .1
+          done
+          test -S "$wl"; test -S "$ipc"
+          msg() { docker exec -e NIRI_SOCKET="/xdg/${ipc##*/}" "$container" niri msg --json "$@"; }
+          msg outputs | tee "$RUNNER_TEMP/niri-outputs.json"
+          # The application has no X11 fallback: only its own niri Wayland socket.
+          exe=$(cat "$RUNNER_TEMP/demo.path")
+          env -u DISPLAY WAYLAND_DISPLAY="${wl##*/}" WAYLAND_DEBUG=client LIBGL_ALWAYS_SOFTWARE=1 "$exe" > "$RUNNER_TEMP/niri-demo.wire" 2>&1 &
+          demo=$!
+          for _ in {1..100}; do
+            kill -0 "$demo" || { tail -n 25 "$RUNNER_TEMP/niri-demo.wire"; exit 1; }
+            msg windows | jq -c '.[]|select(.app_id=="gpui-initial-resize-demo")|{app_id,layout}' > "$RUNNER_TEMP/niri-window.json"
+            if [[ -s "$RUNNER_TEMP/niri-window.json" ]] && grep -q '^GPUI_VISIBLE' "$RUNNER_TEMP/niri-demo.wire"; then break; fi
+            sleep .15
+          done
+          cat "$RUNNER_TEMP/niri-window.json"
+          grep -E '^GPUI_(VISIBLE|REQUEST)|xdg_toplevel(@|#)[0-9]+\.configure\(|xdg_surface(@|#)[0-9]+\.set_window_geometry\(' "$RUNNER_TEMP/niri-demo.wire" | tail -n 30
+          /usr/bin/python3 - "$RUNNER_TEMP" <<'PY'
+          import json, pathlib, re, sys
+          d=pathlib.Path(sys.argv[1]); w=(d/'niri-demo.wire').read_text(errors='replace')
+          sizes=re.findall(r'xdg_toplevel[@#]\d+\.configure\(\s*(\d+),\s*(\d+),',w)
+          assert sizes and int(sizes[0][0])==0 and int(sizes[0][1])>0,('not the actual target first configure',sizes)
+          h=int(sizes[0][1]); assert h!=440,h
+          actual=json.loads((d/'niri-window.json').read_text())['layout']['window_size']
+          visible=[tuple(map(int,v)) for v in re.findall(r'^GPUI_VISIBLE (\d+)x(\d+)$',w,re.M)]
+          assert actual==[720,h],(actual,h); assert (720,h) in visible,(visible,h)
+          print('niri delegated the width, set height',h,'; rendered geometry and compositor agree:',actual)
+          PY
+          xwd -root -silent -out "$RUNNER_TEMP/demo.xwd"
+          convert "$RUNNER_TEMP/demo.xwd" "$RUNNER_TEMP/niri-rgb.png"
+          /usr/bin/python3 - "$RUNNER_TEMP" <<'PY'
+          from PIL import Image
+          import base64,collections,io,hashlib,pathlib,sys
+          p=pathlib.Path(sys.argv[1]); im=Image.open(p/'niri-rgb.png').convert('RGB'); counts=collections.Counter()
+          for r,g,b in im.getdata():
+              if r>180 and b<90 and g<90: counts['red']+=1
+              if b>180 and g<90 and r<90: counts['blue']+=1
+              if r>180 and g>180 and b<90: counts['yellow']+=1
+          assert all(counts[v]>100 for v in ('red','blue','yellow')),counts
+          im.thumbnail((640,450)); out=io.BytesIO(); im.save(out,'PNG',optimize=True); raw=out.getvalue(); assert len(raw)<80000
+          print('GPUI_PIXELS niri',dict(counts),hashlib.sha256(raw).hexdigest())
+          print('GPUI_THUMBNAIL_niri='+base64.b64encode(raw).decode())
+          PY
+          SH
+          # Xvfb authenticates via the cookie generated by xvfb-run; no personal display is connected.
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash "$RUNNER_TEMP/niri-demo"
