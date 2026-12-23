@@ -1,0 +1,118 @@
+name: Validate collapsed image animation (fork only)
+on:
+  push:
+    branches: [validation/collapsed-image-candidate-linux-20261223]
+permissions:
+  contents: read
+
+jobs:
+  stock:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CANDIDATE_SHA: de33c1e64f6fbcc2aece83a83c7db4da0fbb99bf
+      CANDIDATE_TREE: 42e2e05dcb32ddb4078421b6936bb2653d2ec1aa
+      BASE_SHA: a69089a7169119c541097d4c38e9852a97ee40b9
+      BASE_TREE: e143f502bcbd3cc2599a679a467f6e5cc393571d
+      BASE_TESTS_TREE: 70f4d09d5efdc60cc79ee78eab992a43cb75412b
+      TEST_SRC: crates/gpui/src/elements/animation.rs
+      CONTROL: elements::animation::tests::an_animated_image_does_not_redraw_the_window_while_scrolled_out_of_view
+      PROBE: elements::animation::tests::an_animated_image_with_no_visible_area_stops_redrawing
+      CARGO_TERM_COLOR: never
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG_ASSERTIONS: 'true'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      RUST_BACKTRACE: '0'
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Pin both trees, the sole parent, and every changed path
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+          test "$(git show -s --format=%P HEAD)" = "$BASE_SHA"
+          test "$(git rev-parse "$BASE_SHA^{tree}")" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          diff -u <(printf '%s\n' "$TEST_SRC" crates/gpui/src/elements/img.rs release_notes/fixed/collapsed-image-animation.md) <(git diff --name-only "$BASE_SHA" HEAD)
+          git diff --check "$BASE_SHA" HEAD
+          git log -2 --format='%H %T %s'
+
+      - uses: ./.github/actions/linux-deps
+      - name: Assemble test-only tree on unchanged production parent
+        run: |
+          set -euo pipefail
+          git switch --detach "$BASE_SHA"
+          git restore --source="$CANDIDATE_SHA" --staged --worktree -- "$TEST_SRC"
+          test "$(git diff --cached --name-only)" = "$TEST_SRC"
+          git diff --quiet
+          test "$(git write-tree)" = "$BASE_TESTS_TREE"
+          git diff --cached --check
+          git diff --cached --stat
+          rustc -Vv
+          cargo -V
+          cargo test --locked -p gpui --lib --no-run
+
+      - name: RED must be the final redraw assertion, not a build, layout or control failure
+        run: |
+          set -euo pipefail
+          cargo test --locked -p gpui --lib "$CONTROL" -- --exact 2>&1 | tee "$RUNNER_TEMP/old-control.log"
+          grep -Fxq "test $CONTROL ... ok" "$RUNNER_TEMP/old-control.log"
+          grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$RUNNER_TEMP/old-control.log"
+          log="$RUNNER_TEMP/red.log"
+          rc=0
+          cargo test --locked -p gpui --lib "$PROBE" -- --exact >"$log" 2>&1 || rc=$?
+          cat "$log"
+          test "$rc" = 101
+          grep -Fxq "test $PROBE ... FAILED" "$log"
+          grep -Eq '^test result: FAILED\. 0 passed; 1 failed; 0 ignored;' "$log"
+          line=$(python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          s = Path(os.environ["TEST_SRC"]).read_text()
+          m, = re.finditer(r"assert_eq!\(\s*rendering,\s*\[true, false, false, true, true, false, false, true\]\s*\);", s)
+          print(s.count("\n", 0, m.start()) + 1)
+          PY
+          )
+          grep -Fq "panicked at $TEST_SRC:$line:" "$log"
+          grep -Eq '^ +right: \[true, false, false, true, true, false, false, true\]$' "$log"
+          grep -Eq '^ +left: \[true, true, true, true, true, (true|false), (true|false), true\]$' "$log"
+          echo '::notice::RED: both zero-axis images kept redrawing; the one-pixel and resumed cases animated. See actual empty-clip values above.'
+
+      - name: Restore and compile the exact candidate
+        run: |
+          set -euo pipefail
+          git restore --source=HEAD --staged --worktree -- "$TEST_SRC"
+          git switch --detach "$CANDIDATE_SHA"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git write-tree)" = "$CANDIDATE_TREE"
+          test -z "$(git status --porcelain)"
+          cargo test --locked -p gpui --lib --no-run
+
+      - name: GREEN offscreen, collapsed sizes, one visible pixel, empty clips, and resume
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/green-cases.log"
+          cargo test --locked -p gpui --lib 'an_animated_image_' -- --test-threads=1 2>&1 | tee "$log"
+          grep -Fxq "test $CONTROL ... ok" "$log"
+          grep -Fxq "test $PROBE ... ok" "$log"
+          grep -Eq '^test result: ok\. 2 passed; 0 failed; 0 ignored; 0 measured;' "$log"
+
+      - name: Full stock GPUI library suite; retain all skips in the log
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/green-full.log"
+          cargo test --locked -p gpui --lib -- --test-threads=3 2>&1 | tee "$log"
+          grep -Fxq "test $PROBE ... ok" "$log"
+          grep -Eq '^test result: ok\. [1-9][0-9]+ passed; 0 failed; [0-9]+ ignored; 0 measured; 0 filtered out;' "$log"
+          ./script/release-notes check
+          git diff --check "$BASE_SHA" "$CANDIDATE_SHA"
+          test -z "$(git status --porcelain)"
