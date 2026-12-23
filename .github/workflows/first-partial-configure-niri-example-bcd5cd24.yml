@@ -1,0 +1,160 @@
+name: Inspect a real niri partial configure in the GPUI example (fork only)
+on:
+  push:
+    branches: [validation/first-partial-configure-niri-example-bcd5cd24]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/first-partial-configure-niri-example-bcd5cd24'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: bcd5cd247dbe3feaf6269e4a375be50177758b11
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify the exact candidate and prepare stock hello_world with a public resize call
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = 50ad2603975c36a33901bda02dda507b50700428
+          echo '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' | base64 -d | gzip -dc > "$RUNNER_TEMP/product.patch"
+          echo "f5b465d7eb54d3acbdac28c26d830c131204a3c59a1925582b5962778c687c36  $RUNNER_TEMP/product.patch" | sha256sum -c -
+          git apply --index "$RUNNER_TEMP/product.patch"
+          test "$(git write-tree)" = 8943aaba5167e031ca9a99d42db6a699fea1b3b1
+          echo 'dHJlZSA4OTQzYWFiYTUxNjdlMDMxY2E5YTk5ZDQyZGI2YTY5OWZlYTFiM2IxCnBhcmVudCBiY2Q1Y2QyNDdkYmUzZmVhZjYyNjllNGEzNzViZTUwMTc3NzU4YjExCmF1dGhvciBDb2RleCA8Y29kZXhAb3BlbmFpLmNvbT4gMTc5ODAxNTkyNCAtMDUwMApjb21taXR0ZXIgQ29kZXggPGNvZGV4QG9wZW5haS5jb20+IDE3OTgwMTU5MjQgLTA1MDAKCmdwdWlfcGxhdGZvcm1fbGludXg6IEtlZXAgdGhlIGNvbXBvc2l0b3IgZGltZW5zaW9uIHdoZW4gcmVzaXppbmcgYSB3aW5kb3cgYXMgaXQgb3BlbnMK' | base64 -d > "$RUNNER_TEMP/product.commit"
+          test "$(git hash-object -t commit -w "$RUNNER_TEMP/product.commit")" = 882f80db4ad894a8f5549f1753d994bd2b3191e1
+          git diff --exit-code 882f80db4ad894a8f5549f1753d994bd2b3191e1 --
+          python3 - <<'PY'
+          import pathlib
+          p=pathlib.Path("crates/gpui/examples/hello_world.rs")
+          s=p.read_text()
+          for old,new in [
+              ("window_bounds: Some(WindowBounds::Windowed(bounds)),","app_id: Some(\"gpui-initial-resize-demo\".into()),\n                window_bounds: Some(WindowBounds::Windowed(bounds)),"),
+              ("|_, cx| {\n                cx.new", """|window, cx| {
+                          eprintln!("GPUI_REQUEST 720x440");
+                          window.resize(size(px(720.), px(440.)));
+                          window.on_next_frame(|window, _| {
+                              window.on_next_frame(|window, _| {
+                                  let s = window.bounds().size;
+                                  eprintln!("GPUI_VISIBLE {}x{}", f32::from(s.width), f32::from(s.height));
+                              });
+                          });
+                          cx.new""")]:
+              assert s.count(old)==1,old
+              s=s.replace(old,new)
+          p.write_text(s)
+          PY
+          test "$(git diff --name-only)" = crates/gpui/examples/hello_world.rs
+          git diff -- crates/gpui/examples/hello_world.rs
+      - uses: ./.github/actions/linux-deps
+      - name: Install stock private X display and image inspection tooling
+        run: sudo apt-get install -y --no-install-recommends dbus-daemon xvfb xauth x11-apps imagemagick jq fonts-dejavu-core python3-pil
+      - name: Build the real application example
+        run: |
+          set -euo pipefail
+          cargo build --locked -p gpui --example hello_world --message-format=json-render-diagnostics > "$RUNNER_TEMP/cargo.jsonl"
+          exe=$(jq -r 'select(.reason=="compiler-artifact" and .target.name=="hello_world" and (.target.kind|index("example")) and .executable!=null)|.executable' "$RUNNER_TEMP/cargo.jsonl")
+          test -x "$exe"
+          printf '%s\n' "$exe" > "$RUNNER_TEMP/demo.path"
+      - name: Fetch the signed Fedora niri package and libraries into a separate distro container
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/niri.Containerfile" <<'DOCKER'
+          FROM registry.fedoraproject.org/fedora@sha256:b8670ec4ae7a81d1494fc7e40e1aa8a4fc6b26646441ec48a162857456b90d86
+          RUN dnf -y --setopt=gpgcheck=1 --setopt=install_weak_deps=False install niri-26.04-3.fc44 mesa-dri-drivers mesa-libEGL mesa-libGL libX11 libXi libXcursor libXrandr libxkbcommon-x11 && rpm -q niri && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix && dnf clean all
+          DOCKER
+          docker build --tag niri-private-example:26.04 --file - < "$RUNNER_TEMP/niri.Containerfile"
+          docker run --rm --network none --cap-drop ALL niri-private-example:26.04 niri --version
+      - name: Observe actual niri partial configure, visible geometry and rendered pixels
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/niri-demo" <<'SH'
+          set -euo pipefail
+          unset WAYLAND_DISPLAY WAYLAND_SOCKET NIRI_SOCKET
+          export XDG_RUNTIME_DIR
+          XDG_RUNTIME_DIR=$(mktemp -d)
+          chmod 700 "$XDG_RUNTIME_DIR"
+          mkdir "$XDG_RUNTIME_DIR/home"
+          cat > "$XDG_RUNTIME_DIR/demo.kdl" <<'KDL'
+          layout {
+              gaps 0
+              border { off; }
+              focus-ring { off; }
+              default-column-width {}
+          }
+          animations { off; }
+          KDL
+          display_n=${DISPLAY#*:}
+          case "$display_n" in ''|*[!0-9]*) exit 2;; esac
+          sock="/tmp/.X11-unix/X$display_n"
+          test -S "$sock"; test -f "$XAUTHORITY"
+          container="gpui-niri-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          cleanup() {
+            if test -n "${demo:-}"; then kill "$demo" 2>/dev/null || true; fi
+            docker logs --tail 12 "$container" 2>&1 || true
+            docker rm -f "$container" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker run -d --name "$container" --network none --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --hostname "$(hostname)" \
+            -v "$sock:$sock:ro" -v "$XAUTHORITY:/tmp/host.xauth:ro" -v "$XDG_RUNTIME_DIR:/xdg" \
+            -e DISPLAY -e XAUTHORITY=/tmp/host.xauth -e XDG_RUNTIME_DIR=/xdg -e HOME=/xdg/home -e LIBGL_ALWAYS_SOFTWARE=1 \
+            niri-private-example:26.04 niri -c /xdg/demo.kdl >/dev/null
+          for _ in {1..160}; do
+            wl=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'wayland-*' -print -quit)
+            ipc=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'niri*.sock' -print -quit)
+            [[ -z "$wl" || -z "$ipc" ]] || break
+            test "$(docker inspect -f '{{.State.Running}}' "$container")" = true || exit 1
+            sleep .1
+          done
+          test -S "$wl"; test -S "$ipc"
+          msg() { docker exec -e NIRI_SOCKET="/xdg/${ipc##*/}" "$container" niri msg --json "$@"; }
+          msg outputs | tee "$RUNNER_TEMP/niri-outputs.json"
+          # The application has no X11 fallback: only its own niri Wayland socket.
+          exe=$(cat "$RUNNER_TEMP/demo.path")
+          env -u DISPLAY WAYLAND_DISPLAY="${wl##*/}" WAYLAND_DEBUG=client LIBGL_ALWAYS_SOFTWARE=1 "$exe" > "$RUNNER_TEMP/niri-demo.wire" 2>&1 &
+          demo=$!
+          for _ in {1..100}; do
+            kill -0 "$demo" || { tail -n 25 "$RUNNER_TEMP/niri-demo.wire"; exit 1; }
+            msg windows | jq -c '.[]|select(.app_id=="gpui-initial-resize-demo")|{app_id,layout}' > "$RUNNER_TEMP/niri-window.json"
+            if [[ -s "$RUNNER_TEMP/niri-window.json" ]] && grep -q '^GPUI_VISIBLE' "$RUNNER_TEMP/niri-demo.wire"; then break; fi
+            sleep .15
+          done
+          cat "$RUNNER_TEMP/niri-window.json"
+          grep -E '^GPUI_(VISIBLE|REQUEST)|xdg_toplevel(@|#)[0-9]+\.configure\(|xdg_surface(@|#)[0-9]+\.set_window_geometry\(' "$RUNNER_TEMP/niri-demo.wire" | tail -n 30
+          /usr/bin/python3 - "$RUNNER_TEMP" <<'PY'
+          import json, pathlib, re, sys
+          d=pathlib.Path(sys.argv[1]); w=(d/'niri-demo.wire').read_text(errors='replace')
+          sizes=re.findall(r'xdg_toplevel[@#]\d+\.configure\(\s*(\d+),\s*(\d+),',w)
+          assert sizes and int(sizes[0][0])==0 and int(sizes[0][1])>0,('not the actual target first configure',sizes)
+          h=int(sizes[0][1]); assert h!=440,h
+          actual=json.loads((d/'niri-window.json').read_text())['layout']['window_size']
+          visible=[tuple(map(int,v)) for v in re.findall(r'^GPUI_VISIBLE (\d+)x(\d+)$',w,re.M)]
+          assert actual==[720,h],(actual,h); assert (720,h) in visible,(visible,h)
+          print('niri delegated the width, set height',h,'; rendered geometry and compositor agree:',actual)
+          PY
+          xwd -root -silent -out "$RUNNER_TEMP/demo.xwd"
+          convert "$RUNNER_TEMP/demo.xwd" "$RUNNER_TEMP/niri-rgb.png"
+          /usr/bin/python3 - "$RUNNER_TEMP" <<'PY'
+          from PIL import Image
+          import base64,collections,io,hashlib,pathlib,sys
+          p=pathlib.Path(sys.argv[1]); im=Image.open(p/'niri-rgb.png').convert('RGB'); counts=collections.Counter()
+          for r,g,b in im.getdata():
+              if r>180 and b<90 and g<90: counts['red']+=1
+              if b>180 and g<90 and r<90: counts['blue']+=1
+              if r>180 and g>180 and b<90: counts['yellow']+=1
+          assert all(counts[v]>100 for v in ('red','blue','yellow')),counts
+          im.thumbnail((640,450)); out=io.BytesIO(); im.save(out,'PNG',optimize=True); raw=out.getvalue(); assert len(raw)<80000
+          print('GPUI_PIXELS niri',dict(counts),hashlib.sha256(raw).hexdigest())
+          print('GPUI_THUMBNAIL_niri='+base64.b64encode(raw).decode())
+          PY
+          SH
+          # Xvfb authenticates via the cookie generated by xvfb-run; no personal display is connected.
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' bash "$RUNNER_TEMP/niri-demo"
