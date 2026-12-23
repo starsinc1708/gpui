@@ -1,0 +1,132 @@
+name: View a real GPUI window resized on opening (fork only)
+on:
+  push:
+    branches: [validation/first-partial-configure-sway-example-bcd5cd24]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/first-partial-configure-sway-example-bcd5cd24'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: bcd5cd247dbe3feaf6269e4a375be50177758b11
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify the exact candidate and prepare stock hello_world with a public resize call
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = 50ad2603975c36a33901bda02dda507b50700428
+          echo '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' | base64 -d | gzip -dc > "$RUNNER_TEMP/product.patch"
+          echo "f5b465d7eb54d3acbdac28c26d830c131204a3c59a1925582b5962778c687c36  $RUNNER_TEMP/product.patch" | sha256sum -c -
+          git apply --index "$RUNNER_TEMP/product.patch"
+          test "$(git write-tree)" = 8943aaba5167e031ca9a99d42db6a699fea1b3b1
+          echo 'dHJlZSA4OTQzYWFiYTUxNjdlMDMxY2E5YTk5ZDQyZGI2YTY5OWZlYTFiM2IxCnBhcmVudCBiY2Q1Y2QyNDdkYmUzZmVhZjYyNjllNGEzNzViZTUwMTc3NzU4YjExCmF1dGhvciBDb2RleCA8Y29kZXhAb3BlbmFpLmNvbT4gMTc5ODAxNTkyNCAtMDUwMApjb21taXR0ZXIgQ29kZXggPGNvZGV4QG9wZW5haS5jb20+IDE3OTgwMTU5MjQgLTA1MDAKCmdwdWlfcGxhdGZvcm1fbGludXg6IEtlZXAgdGhlIGNvbXBvc2l0b3IgZGltZW5zaW9uIHdoZW4gcmVzaXppbmcgYSB3aW5kb3cgYXMgaXQgb3BlbnMK' | base64 -d > "$RUNNER_TEMP/product.commit"
+          test "$(git hash-object -t commit -w "$RUNNER_TEMP/product.commit")" = 882f80db4ad894a8f5549f1753d994bd2b3191e1
+          git diff --exit-code 882f80db4ad894a8f5549f1753d994bd2b3191e1 --
+          python3 - <<'PY'
+          import pathlib
+          p=pathlib.Path("crates/gpui/examples/hello_world.rs")
+          s=p.read_text()
+          for old,new in [
+              ("window_bounds: Some(WindowBounds::Windowed(bounds)),","app_id: Some(\"gpui-initial-resize-demo\".into()),\n                window_bounds: Some(WindowBounds::Windowed(bounds)),"),
+              ("|_, cx| {\n                cx.new", """|window, cx| {
+                          eprintln!("GPUI_REQUEST 720x440");
+                          window.resize(size(px(720.), px(440.)));
+                          window.on_next_frame(|window, _| {
+                              window.on_next_frame(|window, _| {
+                                  let s = window.bounds().size;
+                                  eprintln!("GPUI_VISIBLE {}x{}", f32::from(s.width), f32::from(s.height));
+                              });
+                          });
+                          cx.new""")]:
+              assert s.count(old)==1,old
+              s=s.replace(old,new)
+          p.write_text(s)
+          PY
+          test "$(git diff --name-only)" = crates/gpui/examples/hello_world.rs
+          git diff -- crates/gpui/examples/hello_world.rs
+      - uses: ./.github/actions/linux-deps
+      - name: Install stock private compositor and image inspection tooling
+        run: sudo apt-get install -y --no-install-recommends dbus-daemon sway grim jq fonts-dejavu-core python3-pil
+      - name: Build the real application example
+        run: |
+          set -euo pipefail
+          cargo build --locked -p gpui --example hello_world --message-format=json-render-diagnostics > "$RUNNER_TEMP/cargo.jsonl"
+          exe=$(jq -r 'select(.reason=="compiler-artifact" and .target.name=="hello_world" and (.target.kind|index("example")) and .executable!=null)|.executable' "$RUNNER_TEMP/cargo.jsonl")
+          test -x "$exe"
+          printf '%s\n' "$exe" > "$RUNNER_TEMP/demo.path"
+      - name: Open the example on an isolated real Sway, inspect the window, capture pixels
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/demo-run" <<'SH'
+          set -euo pipefail
+          unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET SWAYSOCK
+          export XDG_RUNTIME_DIR
+          XDG_RUNTIME_DIR=$(mktemp -d)
+          chmod 700 "$XDG_RUNTIME_DIR"
+          printf 'xwayland disable\noutput HEADLESS-1 resolution 1280x800\ndefault_border none\nfor_window [app_id="^gpui-initial-resize-demo$"] floating enable, border none\n' > "$XDG_RUNTIME_DIR/sway.conf"
+          WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman sway -c "$XDG_RUNTIME_DIR/sway.conf" > "$RUNNER_TEMP/sway.log" 2>&1 &
+          sw=$!
+          cleanup() {
+            if test -n "${demo:-}"; then kill "$demo" 2>/dev/null || true; fi
+            kill "$sw" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          for _ in {1..120}; do
+            sock=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'wayland-*' -print -quit)
+            ipc=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'sway-ipc.*.sock' -print -quit)
+            [[ -z "$sock" || -z "$ipc" ]] || break
+            kill -0 "$sw" || { cat "$RUNNER_TEMP/sway.log"; exit 1; }
+            sleep .1
+          done
+          test -S "$sock"; test -S "$ipc"
+          export WAYLAND_DISPLAY=${sock##*/} SWAYSOCK="$ipc" LIBGL_ALWAYS_SOFTWARE=1
+          exe=$(cat "$RUNNER_TEMP/demo.path")
+          WAYLAND_DEBUG=client "$exe" > "$RUNNER_TEMP/demo.wire" 2>&1 &
+          demo=$!
+          snapshot() {
+            local label=$1 w=$2 h=$3
+            for _ in {1..150}; do
+              kill -0 "$demo" || { tail -n 25 "$RUNNER_TEMP/demo.wire"; return 1; }
+              swaymsg -r -t get_tree | jq -c '..|objects|select(.app_id?=="gpui-initial-resize-demo")|{app_id,rect,window_rect}' > "$RUNNER_TEMP/$label.json"
+              if jq -e --argjson w "$w" --argjson h "$h" 'select(.window_rect.width==$w and .window_rect.height==$h)' "$RUNNER_TEMP/$label.json" >/dev/null && grep -q '^GPUI_VISIBLE' "$RUNNER_TEMP/demo.wire"; then break; fi
+              sleep .12
+            done
+            cat "$RUNNER_TEMP/$label.json"
+            jq -e --argjson w "$w" --argjson h "$h" '.window_rect.width==$w and .window_rect.height==$h' "$RUNNER_TEMP/$label.json" | grep -Fxq true
+            # This private compositor runs only the public example, never a user's desktop.
+            grim "$RUNNER_TEMP/$label.png"
+            /usr/bin/python3 - "$RUNNER_TEMP" "$label" <<'PY'
+          import base64,collections,hashlib,io,pathlib,sys
+          from PIL import Image
+          d=pathlib.Path(sys.argv[1]); label=sys.argv[2]; im=Image.open(d/(label+'.png')).convert('RGB')
+          assert im.size==(1280,800),im.size
+          buckets=collections.Counter()
+          for r,g,b in im.getdata():
+              if r>180 and g<90 and b<90: buckets['red']+=1
+              if b>180 and r<90 and g<90: buckets['blue']+=1
+              if r>180 and g>180 and b<90: buckets['yellow']+=1
+          assert all(buckets[n]>100 for n in ('red','blue','yellow')),buckets
+          im.thumbnail((640,400)); buf=io.BytesIO(); im.save(buf,'PNG',optimize=True); raw=buf.getvalue()
+          assert len(raw)<80000
+          print('GPUI_PIXELS',label,dict(buckets),'thumbnail sha256',hashlib.sha256(raw).hexdigest())
+          print('GPUI_THUMBNAIL_'+label+'='+base64.b64encode(raw).decode())
+          PY
+          }
+          snapshot initial 720 440
+          grep -Fx 'GPUI_REQUEST 720x440' "$RUNNER_TEMP/demo.wire"
+          grep -Fx 'GPUI_VISIBLE 720x440' "$RUNNER_TEMP/demo.wire"
+          swaymsg -r '[app_id="^gpui-initial-resize-demo$"] resize set width 640 px height 400 px' | jq -e 'all(.[];.success)'
+          snapshot resized 640 400
+          grep -E 'xdg_toplevel(@|#)[0-9]+\.configure\(|xdg_surface(@|#)[0-9]+\.set_window_geometry\(' "$RUNNER_TEMP/demo.wire" | tail -n 20
+          SH
+          dbus-run-session -- bash "$RUNNER_TEMP/demo-run"
