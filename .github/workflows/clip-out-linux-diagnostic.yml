@@ -1,0 +1,80 @@
+name: Diagnose outside click on the physical clip edge (fork only)
+on:
+  push:
+    branches: [validation/clip-out-linux-20261223]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      BASE: 3b7e57b13ccade61f95b67eab479660cdcdaec4d
+      BASE_TREE: d1453b9f522348831abb36094b4f50d001291106
+      TEST_TREE: 2eeeebcff15f9c1e4c2459e3678d71dc7c867aad
+      CARGO_TERM_COLOR: never
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG_ASSERTIONS: 'true'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      RUST_BACKTRACE: '0'
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: ${{ env.BASE }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Pin latest tested production and apply one test only
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          echo 'H4sIAAAAAAAAA6VWW28qNxB+51f4nEqVVywL5ELpJkWnjVqpUs9LWqkPUWSZ9WywZNau7WVpS/57x3shQCAkqoVg7Z355pvxXBAyz8lg8CQ94cPMcg9u+GRKOXQ2G4KCJRTeDWXhwfLMy5X0fyfWkfn7ZXuyELAmF9+NxhO4TJLrydV8OuVkPBpNrq56g8HgI5Z7/X7/Q9a/fCGD6fRyFE9Iv/69nhA8W2pBEME78m+PdIs7B9Z/otk6ETAvn9hcl4Vw9LPXWnlpPkeJdMzpJdAoumn0nnuk1w8P3zwENmkaUB+bo7xAO6UDJnRVMF16hhvH/AKY40tgec1UF1yxTEnDQDwB4469KCGVlHy7LD35A2F/NOZOo4NrHyHtfkfbeVtmnvwiQYnd87Bk4aSAlNxnt3eg1O0cPZnN4n0hZHZG6rnXf9nIpVHkHvBaLcm1PW4Yfbe1CK3pO1B5TFjrzJ+YE7p62bde3f6OUrOIDGaNjV8Lr39ubvYQPiwFvvWP/FAbSJpdkild4BXdHFdpve102u0bSkKuaPT6OKykomZNx5MkOiWwCAKXF6cF5tpilJgKctfJ5JycDXKjZHpOLtNKW1rXSZpWC+lDzp5Q0SuwudIVW0ghoDjpbLaQStDjL8N6I1BbDD53WpWBzRlBrw0bnZVSkPt3iFVnbmEreO66toK62C3Tr+Hxp9J7XaTpb8gpxspfAdkwTHL8bNpETRx4iuUKH8MPvYMeAHZ5+4IYH4c8sPR8oqr3quk+S9MCKhq6QfOUc+Ug2i2P/Vp6rwZF9tk6Qg3sslwIVtW9gK0kqmwa197sZPs1fqqTHVT1bivbZYQcSiOwRuimansSN2ZzaLt5F0LNXMYVdm5s3Fhe4+Ti+rBjtLLC8ooiVoQUgNv68eYEixAXC65UHsPyMJ4mMRl/j18Xo+QxWXJDNwJWMgO2fsUsqBrtZBgjqGw0DsCQwp0CGZKaZExCnwp5fUAXI+DkslQYg92E7jBjciS1v2ohcwnW4UXX4T0PWpr/CUnbe7dgFM+gza54e9H759GJSDcTnsFfn2gT8Jg81NUTkw6wQYhJXVMH28cOK1RODbg/9euj11M/l2iMYUWHyR8mvQHBDEciOme8YO2/l7eG/TYO7bC/a1BoN7FLJ/+B2Qz5/QfUViRg0gkAAA==' | base64 --decode | gzip -dc > "$RUNNER_TEMP/fixture.patch"
+          echo "4acf3a7b2ab0ae6e8e1837a9cca74cae31427cfa96dc1f654a9e1e57b4ec47d6  $RUNNER_TEMP/fixture.patch" | sha256sum -c -
+          git apply --index "$RUNNER_TEMP/fixture.patch"
+          git diff --cached --check
+          test "$(git diff --cached --name-only)" = crates/gpui/src/elements/interactivity.rs
+          test "$(git write-tree)" = "$TEST_TREE"
+          git diff --cached
+      - uses: ./.github/actions/linux-deps
+      - name: Compile the real stock suite; a build error is not RED
+        run: |
+          set -euo pipefail
+          rustc -Vv
+          cargo test --locked -p gpui --lib --no-run
+          cargo test --locked -p gpui --lib -- --list > "$RUNNER_TEMP/list"
+      - name: Require existing clipped-mouse and fractional-edge controls, then diagnose the new case
+        run: |
+          set -euo pipefail
+          name() {
+            local -a found
+            mapfile -t found < <(grep -E "::${1}: test$" "$RUNNER_TEMP/list" | sed 's/: test$//')
+            test "${#found[@]}" = 1 || return 1
+            printf '%s\n' "${found[0]}"
+          }
+          for suffix in mouse_down_out_fires_on_the_clipped_part_of_an_element test_nested_fractional_clips_keep_exact_hitbox_edges; do
+            full=$(name "$suffix")
+            cargo test --locked -p gpui --lib "$full" -- --exact 2>&1 | tee "$RUNNER_TEMP/control.log"
+            grep -Fxq "test $full ... ok" "$RUNNER_TEMP/control.log"
+            grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$RUNNER_TEMP/control.log"
+          done
+          full=$(name mouse_down_out_uses_the_same_fractional_clip_edge_as_mouse_down)
+          rc=0
+          log="$RUNNER_TEMP/probe.log"
+          cargo test --locked -p gpui --lib "$full" -- --exact > "$log" 2>&1 || rc=$?
+          cat "$log"
+          grep -Fxq "running 1 test" "$log"
+          if [[ $rc == 0 ]]; then
+            echo '::error::Outside click was handled correctly; no bug reproduced.'
+            exit 1
+          fi
+          test "$rc" = 101
+          grep -Fxq "test $full ... FAILED" "$log"
+          grep -Eq '^test result: FAILED\. 0 passed; 1 failed; 0 ignored;' "$log"
+          grep -Fq 'panicked at crates/gpui/src/elements/interactivity.rs:8880:' "$log"
+          grep -Eq '^ +left: \[\(true, false\), \(false, false\), \(false, true\)\]$' "$log"
+          grep -Eq '^ +right: \[\(true, false\), \(false, true\), \(false, true\)\]$' "$log"
+          echo '::notice::Confirmed: physical pixel 18 is inside, 20 outside, but pixel 19 reaches neither handler. No fix applied.'
