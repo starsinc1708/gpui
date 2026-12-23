@@ -129,6 +129,9 @@ xim = { git = "https://github.com/zed-industries/xim-rs.git", rev = "16f35a2c881
     "x11rb-client",
 ], package = "zed-xim", version = "0.4.0-zed", optional = true }
 
+[target.'cfg(all(target_os = "linux", not(target_env = "ohos")))'.dependencies]
+gpui_renderer_wgpu = { workspace = true, optional = true, features = ["fontconfig"] }
+
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dev-dependencies]
 async-io.workspace = true
 gpui = { workspace = true, features = ["test-support"] }

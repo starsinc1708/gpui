@@ -135,6 +135,40 @@ impl ExcludedFace {
     }
 }
 
+enum SystemFontFamily {
+    Named(String),
+    #[cfg(all(feature = "fontconfig", target_os = "linux", not(target_env = "ohos")))]
+    Fontconfig(std::sync::OnceLock<String>),
+}
+
+impl From<&str> for SystemFontFamily {
+    fn from(name: &str) -> Self {
+        Self::Named(name.to_owned())
+    }
+}
+
+impl SystemFontFamily {
+    fn name(&self, _system_db: &cosmic_text::fontdb::Database) -> &str {
+        match self {
+            Self::Named(name) => name,
+            #[cfg(all(feature = "fontconfig", target_os = "linux", not(target_env = "ohos")))]
+            Self::Fontconfig(name) => name.get_or_init(|| {
+                font_kit::source::SystemSource::new()
+                    .select_family_by_name("sans-serif")
+                    .ok()
+                    .and_then(|handles| handles.fonts().first()?.load().ok())
+                    .map(|face| face.family_name())
+                    .filter(|name| {
+                        _system_db
+                            .faces()
+                            .any(|face| face.families.iter().any(|(family, _)| family == name))
+                    })
+                    .unwrap_or_else(|| "IBM Plex Sans".into())
+            }),
+        }
+    }
+}
+
 struct CosmicTextSystemState {
     system_rendering_mode: SystemTextRenderingMode,
     font_system: FontSystem,
@@ -175,7 +209,7 @@ struct CosmicTextSystemState {
     /// Database faces whose family name marks them as emoji fonts, loaded one at a
     /// time only when primary and explicit fallback fonts lack a color glyph.
     emoji_faces: Option<Vec<EmojiFaceCandidate>>,
-    system_font_fallback: String,
+    system_font_fallback: SystemFontFamily,
     missing_glyph_sink: Option<Arc<dyn MissingGlyphSink>>,
 }
 
@@ -339,7 +373,7 @@ impl CosmicTextSystem {
     fn from_locale_and_system_db(
         locale: String,
         system_db: cosmic_text::fontdb::Database,
-        system_font_fallback: &str,
+        system_font_fallback: impl Into<SystemFontFamily>,
     ) -> Self {
         let mut active_db = cosmic_text::fontdb::Database::new();
         active_db.set_serif_family(system_db.family_name(&Family::Serif));
@@ -368,13 +402,21 @@ impl CosmicTextSystem {
             font_ids_by_cosmic_id: FxHashMap::default(),
             font_ids_by_family_cache: FxHashMap::default(),
             emoji_faces: None,
-            system_font_fallback: system_font_fallback.to_string(),
+            system_font_fallback: system_font_fallback.into(),
             missing_glyph_sink: None,
         }))
     }
 
     pub fn new(system_font_fallback: &str) -> Self {
         let (locale, system_db) = FontSystem::new().into_locale_and_db();
+        #[cfg(all(feature = "fontconfig", target_os = "linux", not(target_env = "ohos")))]
+        if system_font_fallback == "sans-serif" {
+            return Self::from_locale_and_system_db(
+                locale,
+                system_db,
+                SystemFontFamily::Fontconfig(Default::default()),
+            );
+        }
         Self::from_locale_and_system_db(locale, system_db, system_font_fallback)
     }
 
@@ -445,14 +487,11 @@ impl PlatformTextSystem for CosmicTextSystem {
                 .filter(|face| face.monospaced)
                 .find_map(|face| face.families.first())
                 .map(|(name, _)| name.clone().into()),
-            Family::SansSerif if available(state.system_font_fallback.as_str()) => {
-                Some(state.system_font_fallback.clone().into())
+            Family::SansSerif => {
+                let name = state.system_font_fallback.name(&state.system_db);
+                available(name).then(|| name.to_owned().into())
             }
-            Family::Name(_)
-            | Family::Serif
-            | Family::SansSerif
-            | Family::Cursive
-            | Family::Fantasy => None,
+            Family::Name(_) | Family::Serif | Family::Cursive | Family::Fantasy => None,
         }
     }
 
@@ -804,7 +843,11 @@ impl CosmicTextSystemState {
             _ => Vec::new(),
         };
 
-        let name = gpui::font_name_with_fallbacks(name, &self.system_font_fallback).to_owned();
+        let name = match name {
+            ".SystemUIFont" => self.system_font_fallback.name(&self.system_db),
+            name => name,
+        }
+        .to_owned();
         self.promote_system_family(&name);
 
         let faces_named = |db: &cosmic_text::fontdb::Database, is_name: &dyn Fn(&str) -> bool| {
@@ -4476,6 +4519,25 @@ mod tests {
         );
         assert_eq!(Arc::strong_count(&variable_data), variable_refs_before);
         assert_eq!(Arc::strong_count(&static_data), static_refs_before);
+    }
+
+    #[cfg(all(feature = "fontconfig", target_os = "linux", not(target_env = "ohos")))]
+    #[test]
+    fn resolves_the_configured_ui_family_only_when_requested() -> Result<()> {
+        let system = CosmicTextSystem::new("sans-serif");
+        assert!(system.0.read().font_system.db().is_empty());
+        system.add_fonts(vec![Cow::Borrowed(IBM_PLEX)])?;
+        system.font_id(&gpui::font("IBM Plex Sans"))?;
+        let resolved = || {
+            matches!(
+                &system.0.read().system_font_fallback,
+                SystemFontFamily::Fontconfig(name) if name.get().is_some()
+            )
+        };
+        assert!(!resolved());
+        system.font_id(&Font::default())?;
+        assert!(resolved());
+        Ok(())
     }
 
     #[test]

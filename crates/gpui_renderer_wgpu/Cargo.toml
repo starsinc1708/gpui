@@ -22,6 +22,7 @@ doctest = false
 default = []
 bench-support = ["gpui/bench-support", "headless-renderer"]
 font-kit = ["dep:font-kit"]
+fontconfig = ["dep:font-kit", "font-kit?/source"]
 test-support = ["gpui/test-support", "headless-renderer"]
 # A renderer that draws scenes into an offscreen texture and reads them back.
 headless-renderer = ["gpui/headless-renderer"]
