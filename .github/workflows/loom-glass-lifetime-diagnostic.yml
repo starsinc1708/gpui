@@ -1,0 +1,105 @@
+name: Probe removed glass segment on Linux (public fork only)
+on:
+  push:
+    branches: [validation/loom-glass-lifetime-linux-20261223]
+permissions: {}
+jobs:
+  baseline:
+    if: github.event.repository.private == false && (github.repository == 'starsinc1708/Loom' || github.repository == 'starsinc1708/gpui')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      BASE_SHA: 65c5722e3fba26ec059ac59500d4fc82b1d43eec
+      BASE_TREE: a5335bf6cd6ced390fdcb3aaa842f08e88f94d25
+      TEST_TREE: 8fb81705c82d02b555f00bb73a22690f1b3a3742
+      PATCH_HASH: 44039675c408b2f2472e60a17862d748a5c2831c14c779211252dca94422947c
+      TEST_FILE: Devkit/desktop/Tests/LoomDesktopTests/GlassTests.swift
+      CONTROL: testGlassSegmentsPickOnReleaseAndFollowADrag
+      PROBE: testGlassSegmentDisappearingBeforeReleaseDoesNotSelectIt
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_BUILD_JOBS: 3
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Fetch immutable public source; apply the one test only
+        run: |
+          set -euo pipefail
+          git init -q source
+          cd source
+          git fetch --no-tags --depth=1 https://github.com/TelegramMessenger/Loom.git "$BASE_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$BASE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          echo 'ZGlmZiAtLWdpdCBhL0RldmtpdC9kZXNrdG9wL1Rlc3RzL0xvb21EZXNrdG9wVGVzdHMvR2xhc3NUZXN0cy5zd2lmdCBiL0RldmtpdC9kZXNrdG9wL1Rlc3RzL0xvb21EZXNrdG9wVGVzdHMvR2xhc3NUZXN0cy5zd2lmdAotLS0gYS9EZXZraXQvZGVza3RvcC9UZXN0cy9Mb29tRGVza3RvcFRlc3RzL0dsYXNzVGVzdHMuc3dpZnQKKysrIGIvRGV2a2l0L2Rlc2t0b3AvVGVzdHMvTG9vbURlc2t0b3BUZXN0cy9HbGFzc1Rlc3RzLnN3aWZ0CkBAIC02MjgsNiArNjI4LDU5IEBACiAgICAgICAgIHJldHVybiAoc2NyZWVuLCB7IHNlZW4gfSwgY29udHJvbC5tb2RlbC5sYXlvdXQucGlsbEZyYW1lcy5tYXAgeyBsZWZ0ICsgJDAubWlkWCB9KQogICAgIH0KIAorICAgIGZ1bmMgdGVzdEdsYXNzU2VnbWVudERpc2FwcGVhcmluZ0JlZm9yZVJlbGVhc2VEb2VzTm90U2VsZWN0SXQoKSB0aHJvd3MgeworICAgICAgICBsZXQgc2l6ZSA9IENHU2l6ZSh3aWR0aDogNDAwLCBoZWlnaHQ6IDUwKQorICAgICAgICBsZXQgc2NyZWVuID0gdHJ5IHNjcmVlbigiIiIKKyAgICAgICAgc3RhdGUgdGFiID0gMAorICAgICAgICBzdGF0ZSBzaG93biA9IHRydWUKKyAgICAgICAgc3RhdGUgb2ZmID0gZmFsc2UKKyAgICAgICAgVlN0YWNrIHsKKyAgICAgICAgICAgIGlmIHNob3duIHsKKyAgICAgICAgICAgICAgICBTZWdtZW50cyh0aXRsZXM6IFsiT25lIiwgIlR3byIsICJUaHJlZSJdLCBiaW5kaW5nOiAkdGFiLCBnbGFzc1NpemU6ICJ4bCIpLmRpc2FibGVkKG9mZikub25UYXAgeyBlbWl0KCJ0YXAiLCB0YWIpIH0uZnJhbWUod2lkdGg6IDQwMCwgaGVpZ2h0OiA1MCkKKyAgICAgICAgICAgIH0KKyAgICAgICAgfS5mcmFtZSh3aWR0aDogNDAwLCBoZWlnaHQ6IDUwKQorICAgICAgICAiIiIsIHNpemU6IHNpemUpCisgICAgICAgIGZ1bmMgc2Vjb25kKCkgdGhyb3dzIC0+IENHUG9pbnQgeworICAgICAgICAgICAgbGV0IGl0ZW0gPSB0cnkgWENUVW53cmFwKHNjcmVlbi5oaXQoQ0dQb2ludCh4OiAyMDAsIHk6IDI1KSkgeyAkMC5raW5kID09IC5zZWdtZW50cyB9Py5lbGVtZW50KQorICAgICAgICAgICAgbGV0IGNvbnRyb2wgPSB0cnkgWENUVW53cmFwKHNjcmVlbi5wYWludGVyLmdsYXNzQ29udHJvbChpdGVtKSkKKyAgICAgICAgICAgIHJldHVybiBzY3JlZW4ud2luZG93KGl0ZW0pLmFwcGx5KENHUG9pbnQoeDogY29udHJvbC5vcmlnaW4ueCArIGNvbnRyb2wubW9kZWwubGF5b3V0LnBpbGxGcmFtZXNbMV0ubWlkWCwKKyAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgeTogY29udHJvbC5vcmlnaW4ueSArIGNvbnRyb2wubW9kZWwubGF5b3V0LnBpbGxGcmFtZXNbMV0ubWlkWSkpCisgICAgICAgIH0KKyAgICAgICAgdmFyIHRhcHMgPSAwCisgICAgICAgIHNjcmVlbi5lbWl0dGVkID0geyBfLCBfIGluIHRhcHMgKz0gMTsgcmV0dXJuIHRydWUgfQorICAgICAgICB2YXIgcG9pbnQgPSB0cnkgc2Vjb25kKCkKKyAgICAgICAgc2NyZWVuLmRvd24ocG9pbnQsIGJ1dHRvbjogMCwgY2xpY2tzOiAxLCBtb2RpZmllcnM6IDApCisgICAgICAgIFhDVEFzc2VydE5vdE5pbChzY3JlZW4uc2VnbWVudGluZykKKyAgICAgICAgc2NyZWVuLnVwKHBvaW50LCBidXR0b246IDAsIGNsaWNrczogMSwgbW9kaWZpZXJzOiAwKQorICAgICAgICBYQ1RBc3NlcnRFcXVhbChzY3JlZW4ucnVudGltZS52YWx1ZShvZjogInRhYiIpPy5hc0ludCwgMSkKKyAgICAgICAgWENUQXNzZXJ0RXF1YWwodGFwcywgMSkKKyAgICAgICAgc2NyZWVuLmNoYW5nZSgwKSB7ICQwLnNldCgidGFiIiwgLmludCgwKSkgfQorICAgICAgICB0aW1lID0gMgorICAgICAgICBkcmF3KHNjcmVlbiwgc2l6ZSkKKyAgICAgICAgcG9pbnQgPSB0cnkgc2Vjb25kKCkKKyAgICAgICAgc2NyZWVuLmRvd24ocG9pbnQsIGJ1dHRvbjogMCwgY2xpY2tzOiAxLCBtb2RpZmllcnM6IDApCisgICAgICAgIFhDVEFzc2VydE5vdE5pbChzY3JlZW4uc2VnbWVudGluZykKKyAgICAgICAgc2NyZWVuLmNoYW5nZSgwKSB7ICQwLnNldCgib2ZmIiwgLmJvb2wodHJ1ZSkpIH0KKyAgICAgICAgdGltZSA9IDMKKyAgICAgICAgZHJhdyhzY3JlZW4sIHNpemUpCisgICAgICAgIHNjcmVlbi51cChwb2ludCwgYnV0dG9uOiAwLCBjbGlja3M6IDEsIG1vZGlmaWVyczogMCkKKyAgICAgICAgWENUQXNzZXJ0RXF1YWwoc2NyZWVuLnJ1bnRpbWUudmFsdWUob2Y6ICJ0YWIiKT8uYXNJbnQsIDApCisgICAgICAgIHNjcmVlbi5jaGFuZ2UoMCkgeyAkMC5zZXQoIm9mZiIsIC5ib29sKGZhbHNlKSkgfQorICAgICAgICB0aW1lID0gNAorICAgICAgICBkcmF3KHNjcmVlbiwgc2l6ZSkKKyAgICAgICAgbGV0IHRhcHNCZWZvcmVSZW1vdmFsID0gdGFwcworICAgICAgICBwb2ludCA9IHRyeSBzZWNvbmQoKQorICAgICAgICBzY3JlZW4uZG93bihwb2ludCwgYnV0dG9uOiAwLCBjbGlja3M6IDEsIG1vZGlmaWVyczogMCkKKyAgICAgICAgWENUQXNzZXJ0Tm90TmlsKHNjcmVlbi5zZWdtZW50aW5nKQorICAgICAgICBzY3JlZW4uY2hhbmdlKDApIHsgJDAuc2V0KCJzaG93biIsIC5ib29sKGZhbHNlKSkgfQorICAgICAgICB0aW1lID0gNQorICAgICAgICBkcmF3KHNjcmVlbiwgc2l6ZSkKKyAgICAgICAgWENUQXNzZXJ0TmlsKHNjcmVlbi5oaXQocG9pbnQpIHsgJDAua2luZCA9PSAuc2VnbWVudHMgfSkKKyAgICAgICAgc2NyZWVuLnVwKHBvaW50LCBidXR0b246IDAsIGNsaWNrczogMSwgbW9kaWZpZXJzOiAwKQorICAgICAgICBYQ1RBc3NlcnRFcXVhbChzY3JlZW4ucnVudGltZS52YWx1ZShvZjogInRhYiIpPy5hc0ludCwgMCkKKyAgICAgICAgWENUQXNzZXJ0RXF1YWwodGFwcywgdGFwc0JlZm9yZVJlbW92YWwpCisgICAgfQorCiAgICAgZnVuYyB0ZXN0R2xhc3NTZWdtZW50c1BpY2tPblJlbGVhc2VBbmRGb2xsb3dBRHJhZygpIHRocm93cyB7CiAgICAgICAgIGxldCAoc2NyZWVuLCB0YXBzLCBjZW50cmVzKSA9IHRyeSBzZWdtZW50cygpCiAgICAgICAgIHNjcmVlbi5kb3duKENHUG9pbnQoeDogY2VudHJlc1sxXSwgeTogMTgpLCBidXR0b246IDAsIGNsaWNrczogMSwgbW9kaWZpZXJzOiAwKQo=' | base64 -d > "$RUNNER_TEMP/base-tests.patch"
+          echo "$PATCH_HASH  $RUNNER_TEMP/base-tests.patch" | sha256sum --check
+          git apply --check "$RUNNER_TEMP/base-tests.patch"
+          git apply --index "$RUNNER_TEMP/base-tests.patch"
+          test "$(git diff --cached --name-only)" = "$TEST_FILE"
+          test "$(git write-tree)" = "$TEST_TREE"
+          git diff --cached --check
+          git diff --cached --stat
+          echo "Base $(git rev-parse HEAD) / $(git rev-parse 'HEAD^{tree}'); test-only $(git write-tree)"
+      - name: Install Linux desktop dependencies and Swift signing keys
+        run: |
+          set -euo pipefail
+          sudo apt-get -q update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libfontconfig-dev libwayland-dev libx11-xcb-dev libxcb-randr0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev mesa-vulkan-drivers pkg-config libvulkan-dev clang cmake ffmpeg
+          curl --fail --silent --show-error --location --compressed https://www.swift.org/keys/all-keys.asc | gpg --batch --import -
+      - uses: swift-actions/setup-swift@364295d9c23900ce04d4e5cc708387921b4e50f9
+        with:
+          swift-version: '6.2.3'
+      - name: Build the locked native Linux desktop bridge with capture
+        run: |
+          set -euo pipefail
+          cd source/Devkit/gpui
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/cargo-target"
+          rustc --version --verbose
+          cargo --version
+          swift --version
+          library=$(cargo rustc --locked --lib --crate-type cdylib --features capture \
+            --message-format=json-render-diagnostics -- -C link-arg=-Wl,-soname,libloom_gpui.so | \
+            python3 ../desktop/package-library.py libloom_gpui.so)
+          test -s "$library/libloom_gpui.so"
+          echo "LOOM_HOST_LIBRARY=$library" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$library:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+          sha256sum "$library/libloom_gpui.so"
+      - name: Run existing control and verify the selected native XCTest actually passed
+        run: |
+          set -euo pipefail
+          cd source/Devkit/desktop
+          swift test -j 3 --scratch-path "$RUNNER_TEMP/swift-build" --filter "GlassTests.$CONTROL" 2>&1 | tee "$RUNNER_TEMP/control.log"
+          grep -F "$CONTROL" "$RUNNER_TEMP/control.log" | grep -Eq 'Test Case .* passed'
+          grep -Eq 'Executed 1 test(s)?, with 0 failures' "$RUNNER_TEMP/control.log"
+      - name: Check removed control without counting a compile or control failure as a reproduction
+        run: |
+          set -euo pipefail
+          cd source/Devkit/desktop
+          rc=0
+          swift test --skip-build --scratch-path "$RUNNER_TEMP/swift-build" --filter "GlassTests.$PROBE" >"$RUNNER_TEMP/probe.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/probe.log"
+          RC="$rc" python3 - <<'PY'
+          import os, re, sys
+          from pathlib import Path
+          log = (Path(os.environ["RUNNER_TEMP"]) / "probe.log").read_text()
+          rc = int(os.environ["RC"])
+          probe = os.environ["PROBE"]
+          assert re.search(r"Test Case .*" + re.escape(probe) + r".* started", log), "probe did not start"
+          if rc == 0:
+              assert re.search(r"Test Case .*" + re.escape(probe) + r".* passed", log)
+              assert re.search(r"Executed 1 tests?, with 0 failures", log)
+              print("::notice::BASELINE ALREADY GREEN: no reproduction; do not claim or implement.")
+              sys.exit(0)
+          assert re.search(r"Test Case .*" + re.escape(probe) + r".* failed", log), "did not finish as an assertion failure"
+          rows = [(int(line), text) for line, text in re.findall(r"GlassTests\.swift:(\d+):(?:\d+:)? (?:error: |failed: )?([^\n]*XCTAssertEqual failed[^\n]*)", log)]
+          assert sorted(line for line, _ in rows) == [680, 681], ("unexpected failing assertions or setup failure", rows)
+          expected = {680: (1, 0), 681: (2, 1)}
+          for line, text in rows:
+              actual, wanted = expected[line]
+              assert re.search(r'(?<!\d)' + str(actual) + r'(?!\d).*?not equal to.*?(?<!\d)' + str(wanted) + r'(?!\d)', text), (line, text)
+          assert re.search(r"Executed 1 tests?, with 2 failures \(0 unexpected\)", log), "partial or unexpected RED"
+          print("::notice::BASELINE RED verified: with the view already removed, mouse-up changed 0 to 1 and fired another callback. Visible and disabled controls held.")
+          PY
