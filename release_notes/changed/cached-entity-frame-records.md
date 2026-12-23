@@ -1,1 +1,0 @@
-gpui: Replaced range-based cached view replay with persistent per-subtree frame records, improving cached entity reuse performance and allowing dirty cached parents to reuse clean nested cached children. View caching is bypassed while assistive technology is active.

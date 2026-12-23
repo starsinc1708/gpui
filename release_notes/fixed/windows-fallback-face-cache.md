@@ -1,1 +1,0 @@
-gpui_platform_windows: Text in a fallback font no longer shows wrong characters when DirectWrite draws it with a face that shares its family, weight and style with another font file, such as Cyrillic in bold Microsoft JhengHei, or with a face whose cached address belonged to a font that was already released

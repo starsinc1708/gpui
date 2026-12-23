@@ -1,1 +1,0 @@
-gpui_renderer_wgpu: Load and fall back to fonts whose only Unicode `cmap` subtable is format 13, such as last-resort fonts that draw every character with one glyph, on Linux and the web. Such a font was skipped as having no glyph for `m`, and characters it covered went to a system font. ([#469](https://github.com/zed-industries/gpui/pull/469))

@@ -1,1 +1,0 @@
-gpui_platform_windows: Windows keep updating while a key is held down, the mouse moves fast or work keeps arriving on the main thread. A window with a lot to draw could freeze until the input stopped.

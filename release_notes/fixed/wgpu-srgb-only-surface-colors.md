@@ -1,1 +1,0 @@
-gpui_renderer_wgpu: Draw colors correctly on surfaces that support only sRGB texture formats. Every color was gamma-encoded twice and came out too light. On backends that can't reinterpret a surface's format, such as OpenGL and WebGL, gpui logs a warning instead. ([#353](https://github.com/zed-industries/gpui/pull/353))

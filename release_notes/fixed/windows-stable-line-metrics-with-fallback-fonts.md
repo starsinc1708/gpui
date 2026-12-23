@@ -1,1 +1,0 @@
-gpui_platform_windows: Typing or deleting a character drawn with a fallback font no longer moves the line up or down. A line's ascent and descent come from the fonts its runs ask for, as on macOS and Linux, so a run in a taller font set explicitly now counts towards them too. ([#319](https://github.com/zed-industries/gpui/pull/319))

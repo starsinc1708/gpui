@@ -1,1 +1,0 @@
-gpui_platform_apple: Keep a byte order mark (U+FEFF) that starts a font run on macOS and iOS. gpui dropped it before Core Text shaped the line, so every glyph after it in the line reported the index of the character before it, and hit testing and cursor positions there were off by one character. ([#383](https://github.com/zed-industries/gpui/pull/383))

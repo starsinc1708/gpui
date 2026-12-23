@@ -1,1 +1,0 @@
-gpui: Converting an `Rgba` to a `u32` rounds each channel instead of truncating it, so a color that went through `Hsla` keeps its hex value. Channels above 1 are clamped and no longer change their neighbors.

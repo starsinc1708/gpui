@@ -1,1 +1,0 @@
-gpui_platform_macos, gpui_platform_windows: `App::on_missing_glyphs` reports graphemes no font covers, as it already did on Linux and the web. Core Text counts glyphs drawn from its LastResort placeholder font as missing. ([#385](https://github.com/zed-industries/gpui/pull/385))

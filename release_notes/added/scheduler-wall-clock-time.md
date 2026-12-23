@@ -1,1 +1,0 @@
-gpui_scheduler: `BackgroundExecutor::utc_now()` returns wall-clock time from the same clock as `now()`, including in deterministic tests. Also available on `gpui::BackgroundExecutor`. ([#475](https://github.com/zed-industries/gpui/pull/475))

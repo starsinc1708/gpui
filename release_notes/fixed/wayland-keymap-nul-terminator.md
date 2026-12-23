@@ -1,1 +1,0 @@
-gpui_platform_linux: Wayland apps no longer panic at startup with libxkbcommon older than 1.6, which rejected the NUL byte that ends the compositor's keymap since the `xkbcommon` 0.9 update. ([#449](https://github.com/zed-industries/gpui/pull/449))

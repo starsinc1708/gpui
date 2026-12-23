@@ -1,1 +1,0 @@
-gpui_platform_windows: A fallback family is used for every character any of its faces covers, not only the characters its regular face covers, so a fallback whose bold face has extra glyphs draws them in bold text. ([#341](https://github.com/zed-industries/gpui/pull/341))

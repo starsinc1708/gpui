@@ -1,1 +1,0 @@
-gpui_platform_windows: Windows are shown for the first time only after their first frame is presented, whether they open with `show: true` or are shown later by `activate_window`, so they no longer appear empty or fully transparent for a frame while opening. ([#350](https://github.com/zed-industries/gpui/pull/350))

@@ -1,1 +1,0 @@
-gpui: `Window::render_to_image` and `capture_screenshot` show an SVG with `with_timed_transformation` in its current pose, like other animations. A window that was drawn but not presented was captured with the SVG at its starting transformation and without its alpha, so an SVG that starts transparent was opaque.

@@ -1,1 +1,0 @@
-gpui: Run the callback of `Context::on_drop` and `AsyncApp::on_drop` after the current update when the guard is dropped during one, instead of panicking. The guard returned by `Context::on_drop` can now outlive the context.

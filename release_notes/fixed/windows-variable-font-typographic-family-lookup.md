@@ -1,1 +1,0 @@
-gpui_platform_windows: A font whose extra variation axes give it a different weight-stretch-style family name, such as a variable font with a `MONO` axis, can now be selected by its typographic family name. ([#313](https://github.com/zed-industries/gpui/pull/313))

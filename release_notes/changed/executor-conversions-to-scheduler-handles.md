@@ -1,1 +1,0 @@
-gpui: `BackgroundExecutor` and `ForegroundExecutor` support `AsRef` and `From` for libraries that use `gpui_scheduler`. Use `.as_ref()` to borrow the inner executor or `.into()` to get an owned handle. Both executors also offer `scheduler_executor()` to explicitly clone the handle. ([#480](https://github.com/zed-industries/gpui/pull/480))

@@ -1,1 +1,0 @@
-gpui_platform_apple: A variable font added with `add_fonts` now provides each of its named instances, so asking for bold draws its Bold instance instead of the default one. Font collections added from bytes provide each of their fonts too. ([#313](https://github.com/zed-industries/gpui/pull/313))

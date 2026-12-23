@@ -1,1 +1,0 @@
-gpui: A wavy underline keeps the same period and amplitude in logical pixels at every scale factor. Its wave used to follow the stroke width rounded to whole device pixels, so a 1 px wavy underline repeated every 9 px at 1x and 2x but every 7.2 px at 1.25x and every 6 px at 1.5x. ([#435](https://github.com/zed-industries/gpui/pull/435))

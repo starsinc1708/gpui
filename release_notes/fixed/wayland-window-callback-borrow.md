@@ -1,1 +1,0 @@
-gpui_platform_linux: Fix a `RefCell already borrowed` panic when a Wayland window callback registers or replaces window callbacks (such as `Window::on_window_should_close`) during frame rendering, window controls updates, close checks, or window close.

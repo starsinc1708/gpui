@@ -1,1 +1,0 @@
-gpui: Let `update_in` work in a `Context::spawn_in` task for an entity that was created outside a window and is not rendered yet. It uses the window passed to `spawn_in` instead of returning an error.

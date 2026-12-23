@@ -1,1 +1,0 @@
-gpui: SVGs with a timed transformation are clipped and stacked by the whole area they move through. An SVG that started at zero scale or outside its clip never appeared, and one that moved under a later element could be drawn above it.

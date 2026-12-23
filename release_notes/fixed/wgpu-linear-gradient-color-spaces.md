@@ -1,1 +1,0 @@
-gpui_renderer_wgpu: Linear gradients mix their colors in the color space they ask for, as on macOS and Windows. An sRGB gradient was darker towards its middle, and an Oklab one was mixed from the wrong values. ([#353](https://github.com/zed-industries/gpui/pull/353))

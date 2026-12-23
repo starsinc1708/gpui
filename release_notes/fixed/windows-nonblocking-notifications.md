@@ -1,1 +1,0 @@
-gpui_platform_windows: Showing and dismissing system notifications no longer blocks the UI thread. Toasts are posted from a worker thread, as on macOS and Linux. ([#352](https://github.com/zed-industries/gpui/pull/352))

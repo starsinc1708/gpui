@@ -1,1 +1,0 @@
-gpui: `ListState::scroll_to_reveal_item` now reveals unmeasured rows in variable-height lists, keeps visible rows in place, and pauses tail-following when navigating away from the end. ([#403](https://github.com/zed-industries/gpui/pull/403))

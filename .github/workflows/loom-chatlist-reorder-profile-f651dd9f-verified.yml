@@ -1,0 +1,114 @@
+name: Diagnose native Linux chatlist-reorder
+# Baseline-only investigation for TelegramMessenger/Loom#545, not an arena verdict.
+on:
+  push:
+    branches: [validation/loom-chatlist-reorder-profile-f651dd9f-verified]
+permissions:
+  contents: read
+jobs:
+  profile:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/loom-chatlist-reorder-profile-f651dd9f-verified'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      LOOM_HOST_CAPTURE: '1'
+      LOOM_SWIFT_FLAGS: '-j 3'
+    steps:
+      - name: Import official signing keys as in the repository Linux workflow
+        run: set -o pipefail; curl --fail --silent --show-error --location --compressed https://www.swift.org/keys/all-keys.asc | gpg --batch --import -
+      - uses: swift-actions/setup-swift@364295d9c23900ce04d4e5cc708387921b4e50f9
+        with:
+          swift-version: '6.2.3'
+          skip-verify-signature: false
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/Loom
+          ref: f651dd9ff8aaec69485d0ec0fe18dad049a82cfb
+          persist-credentials: false
+          fetch-depth: 1
+          path: base
+      - name: Verify unchanged upstream scene, build recipe and diagnostic inputs
+        working-directory: base
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = f651dd9ff8aaec69485d0ec0fe18dad049a82cfb
+          test "$(git rev-parse HEAD^{tree})" = 8e806d236337193d9eb7b8e0436caae0aebf64ff
+          git status --short --untracked-files=all
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$(git hash-object Benchmarks/LoomLayoutBench/Scenes/ChatListScenarios.swift)" = 452299cb06f3ca43caec6e670db2eefea9508f8c
+          test "$(git hash-object Benchmarks/LoomLayoutBench/Scenes/Scenarios/chatlist-reorder.loom)" = 66a7640b232f4cbc0c97909504ca374dc7d99620
+          test "$(git hash-object Benchmarks/LoomLayoutBench/Scenes/Scenarios/kit.loom)" = 99b91dd6fb80c9a85da4c741ccfd9b4125deb48d
+          test "$(git hash-object Benchmarks/LoomLayoutBench/Scenes/SeededData.swift)" = f8c709fcc9a487b7b9356bcd70c90889dabb5ecd
+          test "$(git hash-object Benchmarks/LoomLayoutBench/Scenes/SeededRandom.swift)" = 98f84aceb7806f81af1f4c63fa85902c9577de00
+          test "$(git hash-object Devkit/desktop/Sources/LoomDesktop/Bench.swift)" = 3c9f1515801c76a759dea23a936a30d452b884be
+          test "$(git hash-object Devkit/gpui/Cargo.lock)" = 4fcc6b83ff29ccec06ce6fa3f474e43167d239ea
+          test "$(git hash-object Devkit/desktop/package.sh)" = 1ca56ea5f384a1215d7cd483b6783833e6b9d185
+          printf %s H4sIAAAAAAACA51YbW/bOBL+7l9BcO8AKZVVJ6mLrVsFSBvfwrdJGiRp9w5BTqAl2mYskTpSjp0r+t9vhqRsOY6zuMuHWCI5w3l55k2irJSuSaaKgme1UNJEZMbMrBDjiDwYJSNSsnoWEQUbFTzZDSOmkhXwW7NamFpksGkW40qrjBt8foJ/tSh5Z6JVSa5G50S4i0Ylm/JOh6944rnFV/AbAEXM9PTx7vA+jDU3qnjkgam1yOrkVi942NFK1XtojvbRlCrnyfrY8X0n5xOS85LJPFDzqDTTcNAh8CcmRKqaqPmAaCYMJzdPpublcCXqAE9ZwmzGs3mAIkQTzUpuPPFDgoaKC8VyY7dBGJanNV/VQRjaI/7OhztqMi6ZForeJwnNZqwuwIBdzZXOuaYEThE45fjjGfcU0aVWcgoGV9mcLJWe4210i7kwQoJDZMbxnooJWfOc3kfwGzZ816snvYhKRTTP8OKcSHDkIyd2f5ttwWXQSHQBIoWNTJYnK4oAARILMxFS1DxYuctWJ0mPTJQmKyIk2WIQ0THLiX0nhpVVAZq6K/H8HM8HdAmc4XREPajcM2fzCz5l46caaZz5W7JuS/JwN79vNJ9bjUthwEiNGTO1AGNoQt/M3fUmeYinvA6o4XVd8Gf2dQpvX2HunsnkL9xdP+m9TD7Vailfon++AfZ8roAXs1vyUuknkrOaeZE1rxcazG5xW7CFzGZBVuZRoRrE+xObqI2vVAWuxlMkW+YJhGhcMc1ljXGeq0WdALV95lonLcKb27Ov325tNtB1KvkyNbAMucRHIcoAAldBtYm2Kq4g5QQhEYZcKsk3rlQmnouiqKYBnBF55HJNfDP67XZ4fRGuz9X6aQBslgxCFFMNCtjfbPNVxqu6rd+tOzRcVULzfHPh65f+Pjo/D7fO+judXnohAwlA9hkhMqWa8+RvrDDcK4tyYe56a8+9oTEmCxp+JGBNTBbbm7DoXQiOSO4gmwXgCAiZbnfMwYsQBDtJAzd9woiQwCcnXLZ32UUQI7y3jJeinjWXx9bndEkBdgYXN2ZBsyXPoLNl/C2jgEut6turlo+cOhWpyzHdR0hU4wLAJad05/Qv5AurAJmcMIA34I/VnCwkCDMRAHWyLjGSP0Lo5guN4VDPOJYbfNQcAq828Q7nHHJyISRPECxxqSDfKymyIHxz3N85/MgKkScIzJ2t5QwEIc+ZfGrY2/BFKfcCvP1nONPZrB1MCKg7usqBsSrAte6E9bGSxZM3nn1HyMDDv54D4i+Q9LH42PCLfOy2A310NYx2w/hs+P3y2/l51ATTcfiiyJijlyLHLO1ki90NsakKDIuXFbUYkRPVvtDW0xRIq0WNOsN6hYqJnEZwQ0TTy+Ft+sdFejU6o5u3y9OL4ZaGfyJwq74z+RSsYmwRqiCMucwNBkNAE6gBGCTObyIPfQ2LbUrzh1rSBBAv69qGajnl0f8GSv4ASoushVzwvQLteNz1R6j+UshcLZ0JrFByGt5H1lj7PNq47s+d2t9vI5sXbH/msgLei1mhgn4KAnK/X62By8Sfi0F3CE2oote/fabhq1QzQG0iSiy60IEqbaCCr9wTLoMF6tkBPMy4mM7q13n9gmEGnn0UrIAgVRCkWSGgfBEoYixy/oe4hYpJxkwTcF9WAIAhqUCRA7sR8DUIEr96i1RyXDA5T1B0jG1ki/FtAYO9Em6EJ8n7d77erwJpsSKjFNFitz/14g+/Huxq+LqJJ6ShOEne9Vw/sSY9SQ6P/Foj4+se26S5AJHmUOwiIwKuRvyHR2t9Ij8TxGbGjvrvERuuybXNCUAepFjlYsoNtrwfx7A37+xRwl46IPvP2NxqCs6rID4KX0jkth2zbNoegMqoFkXuGvmx4foRi4jz7abD/cfhIXmeMIkPud27KigvgOTL09vR92H6fXQz+nw+TL+cj4aXtzSyIkSTYmFmvtVp0+ossflkq0M5etcLnxdOnQ32XNxU6c08AeGNwUGhzBUs4zS86x73e73B/TZXbyMQAbtGr7ptIJoKSiYMC+rAZz6dhRsO0J1C9w3tlevagCD0g44bgUCRZgLqtKx0ffpHenP79cvv6d9vvl7SyPZFdjTKF2VlgofIV3TUIIBUF9EBDcMdA66b1w4Yx45wCbXNBfWtKyRMvxAB6H3P5eh5saFxajdEHPOrSe6QetL0Ij/ETxqhT2yICgxQzeSUB4fRO98uYZdXfegHKxj31l0zsOI5Lt3Zhj7jogjiD/0DDBhYDbuHjrjkOI6a5Edj2/UENrjTrXHMXq/t9U7O+2hD4RyWliatuE5h2p576vVkdP9Wb2bG13jZM5bThz4wQb10ezR7VQ6I17RcDyROhO0h5zVyP6ykL7Fp5q37/4sjTkr17BWez0epfUx/OjQn3mst/7iOXJUIX2i/EkzrVdiFjhN+PiW9uNc/2HwMiUueC4ZbHnoMgsB2kxjuGzaEw5jgIdG106hDnx1eeG5I/69EAZwtN5ivFDa6QOF7XCxsNtu1ONpK48IdU85bNxpSj+RM2LHsh4d/6hiljl6AkCl7hLSAnOhgwzXaoLaKqFOHDtzvz85unvzy9eLq9HoESSA9G36BpInZoJUIGkF2Qz/YmhSceN3muJ+c4qWG2dmlw5eYtj4lRP7zArraOzUG2tK021Rn3mTXfZ4YRrWS5S/ss7EJVl330uoHG7LOpmcQhifB8cFhfNQ/xp93vx69PwCmBzZ7mH9Dt3T0FnNHQxu+bdiKxv8nPQeXraHE2/0GWuL08+jy9Pqf6fXwangKxWnetvgP2nxoGfiHiDq2dODhRQHM8CI2QsASW8ESYH2zBLenY1Zns9SqlULFF6AF4MW+YxFuYJNa1Jg2kn7uurxRwX7R+IwlKoaGe1IPyHGPLJkuF1UEJmBmgVUccjUxGXQpgEaCqRD6U2BIjnok18x24+sKhwEQYchI8h5aI58QGv98JB7UTQ9hucV0S8B2ObHVHjTt+mGUDraKokNuBoVzChrlblx3kMUqtaXs6PLm9vrbBTQRw7NWySRB06T6UdYsijqk/2sNRZgMmhbAfoqI6ELOJSRBqwv0Of8FAzHqHPcVAAA= | base64 -d | gzip -dc > "$RUNNER_TEMP/native.py"
+          echo "67f7a906e1f9af9ce7510057a31c7f4685ee4b831378cc2f5e86b7973ae2e65f  $RUNNER_TEMP/native.py" | sha256sum --check
+          printf %s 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 | base64 -d | gzip -dc > "$RUNNER_TEMP/annotate.py"
+          echo "29893bc305868451dc37a10f8dc1733703f2ecddedecfeffdcf78ddb3140c7d5  $RUNNER_TEMP/annotate.py" | sha256sum --check
+          printf %s H4sIAAAAAAACA6VVUXPaOBB+96/YOlxJeicDaWeubca9o+CmTAhlwEnbyWQ8whZBrSz5JJnAlP73WxlD0ty115njAVjt7re72m9XB49apdGtGZctJpcwo2bhGWaBsFJBwQs2p1x4ucpY2Oh4bIU/x55WyoaNp14pnen77sdhd9RP+oPpeNj9uJen73pnUYw+hdIWPvRPk2k0nQ7ejZL44zgKV53Ofd3kYhQPziNEmYR+w0Vo6VJanjPf49JYKgSQDEj+e7sNfuOBi7+DGvaS7nAY9oKL+A15DpjI6U7Ym4yT0cV5Er+dRN3+NHzmmYUqsGIDshTiRqiZl2m+ZNqEh9XlmAXVrLUsxWcqWzzNgqwllkWC/54En4ySR55lxmJSXw5qx6s/r7/6EMK+wsuzpD8ZXEaT5M1gGE2xwi8707YzRf2g16+Uo+75Pw32uQ9enw6xQrzjKV7wm/h9dxKFHe8APiznMygNM0ChQE9qGcS9Mcm4oTPBMlhybUsqAA8KQde/gVQW7II5J900YFLNmAw8VTA5Uyt4VXehlknDkSAQ6saH41ePO/DYu83DxiPPalpA8zPH/viN29xpWxlbttxlwmYDVpesCdGHQezNlQYOXMKXThB02u2vJ5Ap4HNYFVoVQFw8SEZRnEwvxuN3k3gwOk3enye9t1Hv7FtcuNEMPaK/oHnLZaZugWdwAO3VVYe8oGR+3TxxxUmYaUY/n8Ccn4ARDH2CjosqmfdTQX8ikMfShQIf+by7W6AyA6MEg8uKNIC9fQmN3YC0oPGAD763yoo1l3N1FxCaGZJfGq6kebnRDPFKi8LLprelYmVOiCnznOr1vl9b5cN2eTUqR9iKVyOas+CJEMvcTfkGb5an7NvDJnwP8j5a5RivC3TsjS/+22eXwKC/ufO9F39zl9+GFvwSRwCr/gEu8ufqCtXuxIdHIaS4K240Nguur7cs8AA/+0VXrO1CyadASvTCJTLCNsTR+bglqcXQQbH2UYG7zq+D+jt0jwnDKrA0w7PDjGuJedbWR36lWtI6OiHLbfLV8QGcOfqp0halNYDLTTJNhMJsK77MVCkzlp3gXEKPpgu2BcGRSZ0EhueloI4BQYXnVu+v22QOq2+AUvCc4yabw4vnT9vP6lO3QzGqowq/kVSEcTQ5R8mNLKFzy3R43DbQed7G73vJW6VEeHeX6M4KqnGvELvAocpMuMZtg3aapoykCy4yzWQoHSmrlDFevhVnmsp0cSdnZV4Qt9V1ba6EYKkln/Dc7BDqwARzJ3Mu2O5Z2GsC1AS/FD5aIxG+Y1NNQN1NTIRhHpAuqBXcWKKZ0hnTqJhr7CNewnEbBbfU4SHS1rda+Ns+H+1H7s6GFsW9mXNWOg0bf+wbRrYNs/ioAknhWbt6zL4DUpkiu6vXBZv6r7XVa+6HiLXhnO8QDw8xLzcqbTg6qhG2W2wgU5UXguHrgT0WyMRd/5GwJ1U1Oq04WrWvTB0h0dSUwmIItkL+dfah/s/IIRN55tiGa9q19icBqcR3Dd1qyArLw3T+BlcLrDXpCAAA | base64 -d | gzip -dc > "$RUNNER_TEMP/private-x11.sh"
+          echo "918aea5a0c3601dc1f5bc31160faf813f8b4fb619abb33bf4e639be3a2e8d60a  $RUNNER_TEMP/private-x11.sh" | sha256sum --check
+          python3 -m py_compile "$RUNNER_TEMP/native.py" "$RUNNER_TEMP/annotate.py"
+          bash -n "$RUNNER_TEMP/private-x11.sh"
+      - name: Install stock Linux desktop dependencies and explicit diagnostic tools
+        run: |
+          set -euo pipefail
+          sudo apt-get -qq update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libfontconfig-dev libwayland-dev libx11-xcb-dev libxcb-randr0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev mesa-vulkan-drivers vulkan-tools libvulkan1 pkg-config ffmpeg dbus-daemon openbox xvfb xauth xdotool x11-utils imagemagick python3-pil valgrind >"$RUNNER_TEMP/apt.log" 2>&1 || { tail -100 "$RUNNER_TEMP/apt.log"; exit 1; }
+          ffmpeg -hide_banner -decoders | grep libvpx-vp9
+          df -h .
+          lscpu | grep -E '^Architecture:|^CPU\(s\):|^Model name:|^Thread\(s\) per core:|^Core\(s\) per socket:|^Hypervisor vendor:'
+          uname -sr
+          swift --version
+          swift --version | grep -Ei 'Swift version 6[.]2[.]3([ (]|$)'
+          dpkg-query -W mesa-vulkan-drivers vulkan-tools xvfb openbox valgrind
+      - name: Stock Release package (no product or benchmark modifications)
+        working-directory: base
+        run: |
+          set -euo pipefail
+          (cd Devkit/gpui; rustc --version | tee "$RUNNER_TEMP/rust-version"; cargo --version)
+          grep -F 'rustc 1.100.0 ' "$RUNNER_TEMP/rust-version"
+          unset LOOM_PLATFORM_SERVICES LOOM_ANDROID
+          bash Devkit/desktop/package.sh >"$RUNNER_TEMP/stock-build.log" 2>&1 || { tail -100 "$RUNNER_TEMP/stock-build.log"; exit 1; }
+          tail -15 "$RUNNER_TEMP/stock-build.log"
+          git diff --exit-code
+          git diff --cached --exit-code
+          exe="$PWD/Devkit/desktop/dist/LoomDesktop/LoomDesktop"
+          lib="$PWD/Devkit/desktop/dist/LoomDesktop/libloom_gpui.so"
+          test -x "$exe"; test -f "$lib"
+          ldd "$exe" | grep -F libloom_gpui.so
+          sha256sum "$exe" "$lib" >"$RUNNER_TEMP/binaries.sha"
+          cat "$RUNNER_TEMP/binaries.sha"
+          mkdir "$RUNNER_TEMP/profile"
+          printf '%s\n' "BENCH_EXE=$exe" "PROFILE_DIR=$RUNNER_TEMP/profile" >> "$GITHUB_ENV"
+          df -h .
+      - name: Real private X11 visible-window smoke (not included in timings)
+        run: |
+          set -euo pipefail
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1800x24 -dpi 96 -nolisten tcp -noreset' bash "$RUNNER_TEMP/private-x11.sh" smoke "$BENCH_EXE" "$PROFILE_DIR"
+          sha256sum --check "$RUNNER_TEMP/binaries.sha"
+      - name: Three identical native 240-tick runs of stock chatlist-reorder
+        run: |
+          set -euo pipefail
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1800x24 -dpi 96 -nolisten tcp -noreset' bash "$RUNNER_TEMP/private-x11.sh" native "$BENCH_EXE" "$PROFILE_DIR"
+          sha256sum --check "$RUNNER_TEMP/binaries.sha"
+      - name: One separate native Callgrind diagnostic at 120 ticks
+        timeout-minutes: 36
+        run: |
+          set -euo pipefail
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1800x24 -dpi 96 -nolisten tcp -noreset' bash "$RUNNER_TEMP/private-x11.sh" callgrind "$BENCH_EXE" "$PROFILE_DIR"
+          sha256sum --check "$RUNNER_TEMP/binaries.sha"
+      - name: Source and build integrity after profiling (no files uploaded)
+        if: always()
+        working-directory: base
+        run: |
+          set -euo pipefail
+          git diff --exit-code
+          git diff --cached --exit-code
+          git status --short
+          if test -f "$RUNNER_TEMP/binaries.sha"; then sha256sum --check "$RUNNER_TEMP/binaries.sha"; fi
+          df -h .

@@ -1,1 +1,0 @@
-gpui_renderer_wgpu: Fallback fonts follow the requested weight when the primary font lacks it, so bold text in a font without a bold face falls back to the bold face of a fallback family, or draws a variable fallback font at that weight. ([#359](https://github.com/zed-industries/gpui/pull/359))

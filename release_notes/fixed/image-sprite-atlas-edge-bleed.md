@@ -1,1 +1,0 @@
-gpui_platform: An image drawn larger than its pixel size no longer shows a faint line of what's next to it in the sprite atlas along its edges, on every renderer. ([#370](https://github.com/zed-industries/gpui/pull/370))

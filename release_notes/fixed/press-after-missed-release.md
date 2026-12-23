@@ -1,1 +1,0 @@
-gpui: A press now ends when the pointer moves in the window with no mouse button held, for example after dragging the window by its title bar. The pressed element kept its `.active()` style and the pointer capture, and got no tooltips, `on_hover` calls or right clicks until the next click.

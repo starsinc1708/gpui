@@ -1,1 +1,0 @@
-gpui: A uniform list's underlying `ScrollHandle` now reports the row count, row bounds and visible indices, and can scroll to rows outside the viewport without laying them all out. ([#478](https://github.com/zed-industries/gpui/pull/478))

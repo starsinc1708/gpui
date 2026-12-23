@@ -1,1 +1,0 @@
-gpui: Type a character that waits for a longer binding, such as the `j` of `j k`, before handling a mouse press. A click that moved the focus lost it, and a click that moved the caret inserted it at the new place.

@@ -1,1 +1,0 @@
-gpui_platform_linux: On X11, keep `Window::bounds()` updated with root-relative window origins across resizes and skip redundant bounds notifications when `ConfigureNotify` reports unchanged geometry.

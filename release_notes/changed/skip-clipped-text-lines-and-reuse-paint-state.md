@@ -1,1 +1,0 @@
-gpui: `paint_line` skips lines that lie entirely above or below the content mask and works out glyph paint state once per line instead of once per glyph, so text paints faster. A background appearance set while text is being painted, such as from an underline handler, may apply to that text only from the next frame. ([#309](https://github.com/zed-industries/gpui/pull/309))

@@ -1,1 +1,0 @@
-gpui: Compute `Point::<Pixels>::magnitude` using `f64::hypot` instead of squaring `f32` coordinates first, preventing overflow to infinity for large coordinates, underflow to zero for tiny coordinates, and precision loss on mixed-scale pixel coordinates.

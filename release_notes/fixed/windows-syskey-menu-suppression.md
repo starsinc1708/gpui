@@ -1,1 +1,0 @@
-gpui_platform_windows: Suppress `WM_SYSCHAR`, `WM_SYSCOMMAND` (`SC_KEYMENU`), and `WM_SYSKEYUP` menu activation for `Alt` and `F10` so unbound `Alt` shortcuts stop triggering Windows system beeps and Win32's modal menu loop. `Alt+Space`, minimized `Alt+Enter`, and non-menu system commands such as `Alt+F4` still pass through to `DefWindowProcW`.

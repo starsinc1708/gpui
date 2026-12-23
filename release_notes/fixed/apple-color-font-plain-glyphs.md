@@ -1,1 +1,0 @@
-gpui_platform_apple: Draw only the glyphs a color font colors as emoji on macOS and iOS, as on Windows. A font with any `COLR`, `CBDT` or `sbix` glyphs had every glyph drawn as emoji, so its plain glyphs ignored the text color. ([#386](https://github.com/zed-industries/gpui/pull/386))

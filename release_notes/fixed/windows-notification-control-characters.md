@@ -1,1 +1,0 @@
-gpui_platform_windows: Show system notifications whose text contains control characters. Windows rejected the whole notification when its title, body or button label held a character that XML can't represent, such as the escape character in terminal output; these characters are now left out.

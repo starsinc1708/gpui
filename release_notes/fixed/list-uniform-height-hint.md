@@ -1,1 +1,0 @@
-gpui: Rows spliced into a list, and rows that the first layout or a width change re-lays out, keep the uniform height from `with_uniform_item_height` and `reset_with_uniform_height`, so a page added at the end grows the scroll range.

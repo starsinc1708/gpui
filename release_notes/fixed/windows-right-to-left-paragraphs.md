@@ -1,1 +1,0 @@
-gpui_platform_windows: Lay out a line whose first strong character is right-to-left, such as Arabic or Hebrew, as a right-to-left paragraph, as on macOS and Linux. Left-to-right words in such a line were drawn on the wrong side of it. ([#429](https://github.com/zed-industries/gpui/pull/429))

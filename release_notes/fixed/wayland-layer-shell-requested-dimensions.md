@@ -1,1 +1,0 @@
-gpui_platform_linux: Wayland layer-shell windows keep explicitly requested dimensions and use compositor suggestions only for dimensions requested as zero. ([#301](https://github.com/zed-industries/gpui/pull/301))

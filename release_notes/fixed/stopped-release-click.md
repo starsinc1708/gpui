@@ -1,1 +1,0 @@
-gpui: A click whose release was stopped by a child element no longer fires on the next release of a mouse button, which could be somewhere else in the window. This happened when both releases arrived before the next frame.

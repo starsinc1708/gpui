@@ -1,1 +1,0 @@
-gpui: Shrink `Scene` primitive, bounds-tree, layer-staging, and sort-scratch buffers after 64 consecutive low-usage frames so memory allocated for spike frames is released once scene complexity drops.

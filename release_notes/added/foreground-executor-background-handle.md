@@ -1,1 +1,0 @@
-gpui: `ForegroundExecutor::background_executor()` creates a background executor sharing the foreground executor's scheduler. GPUI's built-in platforms now use one scheduler for both executors. ([#475](https://github.com/zed-industries/gpui/pull/475))

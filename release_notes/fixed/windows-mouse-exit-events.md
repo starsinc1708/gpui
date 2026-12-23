@@ -1,1 +1,0 @@
-gpui_platform_windows: Send `MouseExited` when the pointer leaves a window, so hover listeners and tooltips end as they do on other platforms. Moving the pointer between a window's content and its title bar or frame no longer counts as leaving it. ([#326](https://github.com/zed-industries/gpui/pull/326))

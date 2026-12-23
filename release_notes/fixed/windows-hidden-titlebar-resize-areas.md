@@ -1,1 +1,0 @@
-gpui_platform_windows: Windows with a hidden title bar now have the same resize areas along the top edge and corners as windows with a system title bar. The top corners were too wide, and resizing from the sides didn't reach as far up. ([#350](https://github.com/zed-industries/gpui/pull/350))

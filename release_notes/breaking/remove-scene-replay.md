@@ -1,1 +1,0 @@
-gpui: Removed `Scene::replay` because `Scene` no longer stores a recorded paint operation log, and changed `Scene::len` to return the count of materialized primitives rather than recorded operations. Applications that relied on `Scene::replay` should use `Entity::cached` instead.

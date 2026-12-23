@@ -1,1 +1,0 @@
-gpui_platform: An SVG icon or glyph drawn larger than its pixel size, or rotated, no longer shows faint pixels of what's next to it in the sprite atlas along its edges, on every renderer. ([#473](https://github.com/zed-industries/gpui/pull/473))

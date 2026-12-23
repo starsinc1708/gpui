@@ -1,1 +1,0 @@
-gpui_platform_apple: Adding, loading or falling back to a font without a full name or PostScript name no longer panics. A face without a family or PostScript name is skipped with a warning. ([#468](https://github.com/zed-industries/gpui/pull/468))

@@ -1,1 +1,0 @@
-gpui_platform_windows: Each part of a line now uses the fallback fonts of its own font. Previously, the fallback fonts of the first part applied to the whole line, so characters in later parts could appear in the wrong font.

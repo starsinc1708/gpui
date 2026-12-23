@@ -1,1 +1,0 @@
-gpui_platform_windows: When the display scale changes, maximized windows with a system title bar keep the right size instead of drawing past the bottom of the window, and windows whose size in pixels doesn't change still update to the new scale. ([#350](https://github.com/zed-industries/gpui/pull/350))

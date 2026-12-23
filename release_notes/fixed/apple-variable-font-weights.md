@@ -1,1 +1,0 @@
-gpui_platform_apple: A variable font added with `add_fonts` is drawn at the requested weight on its `wght` axis, as on Linux and the web, instead of at its closest named instance. Installed fonts still draw their named instances.

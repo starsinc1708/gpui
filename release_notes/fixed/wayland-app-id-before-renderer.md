@@ -1,1 +1,0 @@
-gpui_platform_linux: Set the Wayland window title and app ID right after creating the toplevel, before the renderer. GNOME matched the window to its application as soon as the toplevel existed, so while the renderer was created the dock showed it as an unknown app with a generic icon.

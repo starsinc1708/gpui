@@ -1,1 +1,0 @@
-gpui_platform_windows: Clipboard managers that send `WM_PASTE` can now paste into the focused text input regardless of the application's key bindings. ([#369](https://github.com/zed-industries/gpui/pull/369))

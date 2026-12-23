@@ -1,1 +1,0 @@
-gpui: Keep upward wheel scrolling in `list` from clamping to the measured scroll extent when unmeasured rows remain ahead or across a gap, which could snap top-aligned lists backward or drop the scroll anchor in bottom-aligned lists.

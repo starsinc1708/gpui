@@ -1,1 +1,0 @@
-gpui_platform_apple: Building for macOS or iOS no longer hangs waiting for Cargo's package cache lock when `gpui` is not in a `../gpui` checkout. The build script ran `cargo metadata` to find `gpui`'s sources; Cargo now passes their location, including a `gpui` replaced with `[patch]`. ([#431](https://github.com/zed-industries/gpui/pull/431))

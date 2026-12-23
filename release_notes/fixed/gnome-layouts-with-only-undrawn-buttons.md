@@ -1,1 +1,0 @@
-gpui: `WindowButtonLayout::parse` accepts a GNOME layout that names only buttons GPUI doesn't draw, such as `appmenu:`, so `App::button_layout()` reports no buttons instead of minimize, maximize and close. ([#421](https://github.com/zed-industries/gpui/pull/421))

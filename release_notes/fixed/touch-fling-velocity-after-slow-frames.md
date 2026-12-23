@@ -1,1 +1,0 @@
-gpui_platform_web, gpui_platform_ios: A flick released right after a slow frame no longer flings far faster than the finger moved. Touch samples that queued during the frame used to be timed by when they were dispatched, so they looked almost simultaneous. ([#366](https://github.com/zed-industries/gpui/pull/366))

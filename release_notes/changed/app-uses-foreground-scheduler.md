@@ -1,1 +1,0 @@
-gpui: `App` derives its background executor from `Platform::foreground_executor()` and no longer calls `Platform::background_executor()`. Backend authors can remove the deprecated override. Callers can use `platform.foreground_executor().background_executor()` instead. ([#475](https://github.com/zed-industries/gpui/pull/475))

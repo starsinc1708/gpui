@@ -1,1 +1,0 @@
-gpui_renderer_wgpu: A variable font is drawn at any weight its weight axis supports, including weights between its named instances and in fonts without named instances, instead of the nearest named instance or its default weight. ([#359](https://github.com/zed-industries/gpui/pull/359))

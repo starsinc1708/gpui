@@ -1,1 +1,0 @@
-gpui_renderer_wgpu: Typing or deleting a character drawn with a fallback font, such as an emoji, a symbol or CJK text, no longer moves the line up or down on Linux and the web. A line's ascent and descent come from the fonts its runs ask for, as on macOS. ([#319](https://github.com/zed-industries/gpui/pull/319))

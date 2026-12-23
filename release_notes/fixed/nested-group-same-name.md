@@ -1,1 +1,0 @@
-gpui: An element that declares a `.group()` inside another group of the same name takes its `.group_hover()` size and its `.group_active()` styles from the outer group, like its hover background. It used its own group for them.

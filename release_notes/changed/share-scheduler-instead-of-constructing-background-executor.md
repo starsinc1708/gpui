@@ -1,1 +1,0 @@
-gpui: Use `foreground.background_executor()` instead of the deprecated `BackgroundExecutor::new(dispatcher)` to share the foreground scheduler. For dedicated work use `foreground.background_executor().dedicated()`. ([#475](https://github.com/zed-industries/gpui/pull/475))

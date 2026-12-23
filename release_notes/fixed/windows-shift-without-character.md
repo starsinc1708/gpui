@@ -1,1 +1,0 @@
-gpui_platform_windows: Report a key press with Shift when the keyboard layout has no shifted character for that key, such as `²` on the French layout. The press was lost, and a `ctrl-shift-²` binding matched Ctrl+² instead.

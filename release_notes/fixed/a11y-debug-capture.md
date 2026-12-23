@@ -1,1 +1,0 @@
-gpui: Release builds no longer retain a copy of every accessibility tree update for debugging. `Window::debug_a11y_tree_json` capture remains automatic in debug builds and tests; release builds can enable it per window with `Window::set_a11y_debug_capture`.

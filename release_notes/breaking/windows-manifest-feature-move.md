@@ -1,1 +1,0 @@
-gpui: The `windows-manifest` feature moved to `gpui_platform_windows`. Remove it from your `gpui` dependency. `gpui_platform` still embeds the manifest by default. If you use `gpui_platform_windows` without default features, enable `windows-manifest` there to embed it. ([#496](https://github.com/zed-industries/gpui/pull/496))

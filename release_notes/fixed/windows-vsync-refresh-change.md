@@ -1,1 +1,0 @@
-gpui_platform_windows: Update the vsync interval when a window moves to a display with a different refresh rate, and sleep a full frame when a fallback wait lands on its deadline instead of polling the compositor.

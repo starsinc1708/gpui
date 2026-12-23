@@ -1,1 +1,0 @@
-gpui: Scrolling a `div` with the wheel no longer pushes `ScrollHandle::offset()` past either end during render. Previously, controls such as scroll arrows could stay visible after reaching the end. ([#384](https://github.com/zed-industries/gpui/pull/384))

@@ -1,1 +1,0 @@
-gpui: `CursorHideMode` now hides the pointer while typing through an input method, even when GPUI receives no character-producing key press. Clicking to finish a dead-key sequence keeps the pointer visible.

@@ -1,1 +1,0 @@
-gpui: Reject the reserved root `NodeId(0)` when pushing accessibility nodes and avoid generating `NodeId(0)` in `A11ySubtreeBuilder::synthetic_node_id`, preventing duplicate root entries and parent-child cycles in `TreeUpdate`.

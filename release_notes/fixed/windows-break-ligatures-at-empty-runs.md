@@ -1,1 +1,0 @@
-gpui_platform_windows: Break ligatures between two runs of one font that have an empty run between them, as between any other runs. DirectWrite shaped such runs as one, so a ligature such as `>>` formed across them. ([#383](https://github.com/zed-industries/gpui/pull/383))

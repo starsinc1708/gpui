@@ -1,1 +1,0 @@
-gpui: The size and text color set by `.hover()` and `.group_hover()` now follow scrolling and layout changes under a still pointer. The background changed right away, but they kept their old values until the pointer moved.

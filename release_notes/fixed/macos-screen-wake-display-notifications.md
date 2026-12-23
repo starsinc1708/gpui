@@ -1,1 +1,0 @@
-gpui_platform_macos: Re-check displays on `NSWorkspaceScreensDidWakeNotification` so `App::observe_displays` reports newly detected display changes when sleeping displays wake without a full system wake or screen-parameter change.

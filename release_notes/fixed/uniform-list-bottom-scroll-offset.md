@@ -1,1 +1,0 @@
-gpui: Uniform lists now reserve the requested number of rows below the target when scrolling with `ScrollStrategy::Bottom` and an offset, including when the target is already visible in that margin. ([#478](https://github.com/zed-industries/gpui/pull/478))

@@ -1,1 +1,0 @@
-gpui: Count `App::refresh_windows`, `App::bind_keys`, and `App::clear_key_bindings` in app change tracking so touch scroll momentum does not stop early when a scroll listener requests a window refresh.

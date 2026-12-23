@@ -1,1 +1,0 @@
-gpui_renderer_wgpu: Shape characters with a listed fallback font that has no Latin glyphs, such as a Noto Arabic, Hebrew or Devanagari font, on Linux and the web. Such fonts were left out of the fallback list, so their characters went to whatever font cosmic-text picked, or to a later fallback font that covers them. ([#471](https://github.com/zed-industries/gpui/pull/471))

@@ -1,1 +1,0 @@
-gpui_platform_macos, gpui_platform_windows: `App::on_missing_glyphs` reports a font as monospace when its `post` table sets `isFixedPitch`, as on Linux and the web, instead of asking Core Text or DirectWrite. ([#430](https://github.com/zed-industries/gpui/pull/430))

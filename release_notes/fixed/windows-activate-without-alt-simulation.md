@@ -1,1 +1,0 @@
-gpui_platform_windows: `Window::activate_window` no longer simulates an Alt key press that can trigger shortcuts in other applications. Launchers forwarding requests to a running instance can use `AllowSetForegroundWindow` to let it come to the foreground. ([#394](https://github.com/zed-industries/gpui/pull/394))

@@ -1,1 +1,0 @@
-gpui: Releasing Enter or Space no longer clicks the focused element if the key was pressed in another window. This happened when the element had missed the release of an earlier press, for example because that press opened a dialog.

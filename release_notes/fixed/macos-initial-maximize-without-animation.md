@@ -1,1 +1,0 @@
-gpui_platform_macos: A window opened with `WindowBounds::Maximized` is maximized at once instead of animating the zoom from its restore bounds, an animation that held the main thread, and every task queued on it, for about 350 ms. A zoom asked for later still animates. ([#364](https://github.com/zed-industries/gpui/pull/364))

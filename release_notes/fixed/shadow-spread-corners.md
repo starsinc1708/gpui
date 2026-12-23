@@ -1,1 +1,0 @@
-gpui: The corners of a box shadow follow its spread as in CSS. Drop shadows used to keep the element's corner radii, so a 4px spread around a circle was not a circle and focus rings were thicker at the corners. An inset shadow with a negative spread no longer rounds sharp corners.

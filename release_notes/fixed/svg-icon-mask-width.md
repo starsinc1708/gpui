@@ -1,1 +1,0 @@
-gpui: Monochrome SVGs are rasterized at the full width they are drawn at. At some sizes, such as a 23-unit icon drawn 7 pixels wide, the last column and row of pixels were cut off and the rest was stretched over the icon.
