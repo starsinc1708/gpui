@@ -1,0 +1,178 @@
+name: Validate GPUI Linux system font after lazy database rebase (fork only)
+on:
+  push:
+    branches: [validation/font972-linux-v2-20261223]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        feature: [x11, wayland]
+    env:
+      FEATURE: ${{ matrix.feature }}
+      BASE_SHA: 2296405152cd9ec121bf9e1544ca5d0e81516da1
+      BASE_TREE: eff95ef534d8ee310bcdf5d247ba6e3935c1369d
+      PRODUCT_SHA: 3d1a8fa368023e30cdf250b2ffe4cccc6f5ae22b
+      PRODUCT_TREE: 70252d2da2bfddac55441127c1c8ea45054efb0e
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out the exact product, not the validation branch
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: ${{ env.PRODUCT_SHA }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify candidate, base, and clean tree
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PRODUCT_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$PRODUCT_TREE"
+          test "$(git log -1 --format=%P)" = "$BASE_SHA"
+          test "$(git rev-parse HEAD^1^{tree})" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          git log -2 --format='%H %T %s'
+          git diff --check "$BASE_SHA" HEAD
+          ./script/release-notes check
+      - uses: ./.github/actions/linux-deps
+      - name: Install public distribution fonts and Fontconfig test tools
+        run: |
+          sudo apt-get install -y --no-install-recommends dbus-daemon fontconfig fonts-dejavu-core fonts-liberation python3-fonttools python3-brotli
+          dpkg-query -W fontconfig fonts-dejavu-core fonts-liberation python3-fonttools python3-brotli
+          rustc --version --verbose
+          cargo --version
+      - name: Run stock end-to-end Linux font choice on this feature profile
+        run: |
+          set -euo pipefail
+          cargo test --locked -p gpui_platform_linux --no-default-features --features "$FEATURE" --test system_ui_font -- --test-threads=1 | tee "$RUNNER_TEMP/stock.log"
+          grep -F 'test respects_the_configured_sans_serif_family ... ok' "$RUNNER_TEMP/stock.log"
+          grep -F 'test result: ok. 1 passed; 0 failed; 0 ignored' "$RUNNER_TEMP/stock.log"
+      - name: Measure exact native faces in three independent Fontconfig processes
+        run: |
+          cat > "$RUNNER_TEMP/exact-font-profiles.sh" <<'SCRIPT'
+          #!/usr/bin/env bash
+          # Fork-only acceptance harness; install no files in the candidate except one temporary integration test.
+          set -euo pipefail
+          : "${FEATURE:?}" "${RUNNER_TEMP:?}"
+          case "$FEATURE" in x11|wayland) ;; *) exit 2;; esac
+          ROOT="$(pwd -P)"
+          TMP="$(mktemp -d "$RUNNER_TEMP/font972-profiles.XXXXXXXX")"
+          PROBE=crates/gpui_platform_linux/tests/validation_font972_profiles.rs
+          test ! -e "$PROBE"
+          trap 'rm -f -- "$PROBE"' EXIT
+          cat > "$PROBE" <<'RS'
+          use gpui::{Font, PlatformTextSystem, TextSystem, font};
+          use std::path::Path;
+
+          fn verify_face(system: &dyn PlatformTextSystem, id: gpui::FontId, file: &Path) {
+              let face = system.font_data(id).expect("no face payload");
+              let bytes = std::fs::read(file).expect("expected font file missing");
+              assert_eq!(face.index, 0, "test inputs are single-face fonts, not a collection");
+              assert!(face.data.as_ref().as_ref() == bytes.as_slice(), "wrong physical face for {}", file.display());
+              let glyph = system.glyph_for_char(id, 'W').expect("W not found in selected face");
+              assert!(system.advance(id, glyph).expect("missing advance").width > 0.0);
+              println!("matched {:?}, face index={}, {} bytes", file, face.index, bytes.len());
+          }
+
+          #[test]
+          fn configured_face_index_and_explicit_control() {
+              let platform = gpui_platform_linux::current_platform(true);
+              let system = platform.text_system();
+              let app = TextSystem::new(system.clone());
+              let expected = std::env::var_os("QA_EXPECTED_FACE").unwrap();
+              let explicit = std::env::var_os("QA_EXPLICIT_FACE").unwrap();
+              let expected = Path::new(&expected);
+              let explicit = Path::new(&explicit);
+              assert_ne!(std::fs::read(expected).unwrap(), std::fs::read(explicit).unwrap());
+              // Resolve the default before requesting any explicit font so the test cannot prime the renderer.
+              let actual = system.font_id(&Font::default()).expect("default font unavailable");
+              verify_face(system.as_ref(), actual, expected);
+              verify_face(system.as_ref(), app.resolve_font(&Font::default()), expected);
+              verify_face(system.as_ref(), system.font_id(&font("DejaVu Sans")).unwrap(), explicit);
+          }
+          RS
+
+          ROOT="$ROOT" TMP="$TMP" /usr/bin/python3 - <<'PY'
+          import os, shutil
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          from fontTools.ttLib import TTFont
+          root, tmp = Path(os.environ["ROOT"]), Path(os.environ["TMP"])
+          def installed_font(filename):
+              fonts=sorted(Path("/usr/share/fonts/truetype").rglob(filename))
+              if not fonts: raise RuntimeError(f"No installed TTF: {filename}")
+              return fonts[0]
+          lib = installed_font("LiberationSans-Regular.ttf")
+          serif = installed_font("DejaVuSerif.ttf")
+          control = installed_font("DejaVuSans.ttf")
+          ibm = root/"assets/fonts/ibm-plex-sans/IBMPlexSans-Regular.ttf"
+          lilex = root/"assets/fonts/lilex/Lilex-Regular.ttf"
+          for tag, name in (("liberation","Liberation Sans"),("dejavu","DejaVu Serif"),("woff","Lilex")):
+              p = tmp/tag; fonts=p/"fonts"; fonts.mkdir(parents=True)
+              for src in (control, ibm, lib, serif):
+                  shutil.copyfile(src, fonts/src.name)
+              if tag == "woff":
+                  wofffile = fonts/"Lilex-Regular.woff2"
+                  with TTFont(lilex) as font:
+                      font.flavor = "woff2"
+                      font.save(wofffile)
+                  if wofffile.read_bytes()[:4] != b"wOF2": raise RuntimeError("Not a real WOFF2")
+                  if list(fonts.glob("Lilex*.ttf")): raise RuntimeError("WOFF fixture leaked original TTF")
+              tree=ET.Element("fontconfig")
+              ET.SubElement(tree,"dir").text=str(fonts)
+              ET.SubElement(tree,"cachedir").text=str(p/"cache")
+              for generic in ("sans","sans-serif"):
+                  alias=ET.SubElement(tree,"alias")
+                  ET.SubElement(alias,"family").text=generic
+                  ET.SubElement(ET.SubElement(alias,"prefer"),"family").text=name
+              ET.ElementTree(tree).write(p/"fonts.conf",encoding="utf-8",xml_declaration=True)
+          PY
+          args=(--locked -p gpui_platform_linux --no-default-features --features "$FEATURE" --test validation_font972_profiles)
+          cargo test "${args[@]}" --no-run
+          for profile in liberation dejavu woff; do
+              case "$profile" in
+                liberation) family='Liberation Sans'; choice=LiberationSans-Regular.ttf; face="$choice" ;;
+                dejavu) family='DejaVu Serif'; choice=DejaVuSerif.ttf; face="$choice" ;;
+                woff) family=Lilex; choice=Lilex-Regular.woff2; face=IBMPlexSans-Regular.ttf ;;
+              esac
+              export FONTCONFIG_FILE="$TMP/$profile/fonts.conf" XDG_CACHE_HOME="$TMP/$profile/xdg-cache"
+              export QA_EXPECTED_FACE="$TMP/$profile/fonts/$face"
+              export QA_EXPLICIT_FACE="$TMP/$profile/fonts/DejaVuSans.ttf"
+              for generic in sans sans-serif; do
+                  selected="$(fc-match --format '%{file}|%{index}|%{family[0]}' "$generic")"
+                  echo "$FEATURE/$profile $generic -> $selected; expected GPUI $(basename "$QA_EXPECTED_FACE")"
+                  test "$selected" = "$TMP/$profile/fonts/$choice|0|$family"
+              done
+              cargo test "${args[@]}" configured_face_index_and_explicit_control -- --exact --show-output | tee "$TMP/$profile.log"
+              grep -F 'test configured_face_index_and_explicit_control ... ok' "$TMP/$profile.log"
+              grep -F 'test result: ok. 1 passed; 0 failed; 0 ignored' "$TMP/$profile.log"
+          done
+          test -z "$(git diff --name-only)"
+          SCRIPT
+          echo '1adaa2a5a065511774f3bbb29ae0028bab610afea8ad91ce2171dc7aeac55b5d  '"$RUNNER_TEMP/exact-font-profiles.sh" | sha256sum -c -
+          bash "$RUNNER_TEMP/exact-font-profiles.sh"
+          test -z "$(git status --porcelain)"
+      - name: Exercise upstream lazy database controls
+        if: matrix.feature == 'x11'
+        run: |
+          set -euo pipefail
+          for name in resolves_the_configured_ui_family_only_when_requested system_fonts_are_promoted_only_when_used system_emoji_fonts_are_promoted_lazily_one_at_a_time lazy_system_fonts_match_eager_fallback_layout lazy_system_family_case_and_variable_weights_stay_lazy font_id_loads_only_selected_face_and_defers_explicit_fallbacks unused_second_fallback_family_is_not_loaded_when_first_covers_character missing_explicit_fallbacks_do_not_allocate_second_font_id system_family_and_explicit_fallbacks_promote_only_used_faces; do
+            full="cosmic_text_system::tests::$name"
+            cargo test --locked -p gpui_renderer_wgpu --features font-kit,fontconfig --lib "$full" -- --exact | tee "$RUNNER_TEMP/$name.log"
+            grep -F "test $full ... ok" "$RUNNER_TEMP/$name.log"
+            grep -F 'test result: ok. 1 passed; 0 failed; 0 ignored' "$RUNNER_TEMP/$name.log"
+          done
+      - name: Preserve the full Linux backend library suite for this feature
+        run: |
+          set -euo pipefail
+          dbus-run-session -- cargo test --locked -p gpui_platform_linux --no-default-features --features "$FEATURE" --lib -- --test-threads=1 | tee "$RUNNER_TEMP/suite.log"
+          grep -E '^test result: ok\. [1-9][0-9]* passed; 0 failed;' "$RUNNER_TEMP/suite.log"
+          test -z "$(git status --porcelain)"
