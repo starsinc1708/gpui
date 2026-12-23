@@ -1,0 +1,118 @@
+name: Linux native click timing - complete test-only revision
+on:
+  push:
+    branches: [validation/native-click-tests-32c35f9e]
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/native-click-tests-32c35f9e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [x11, wayland]
+    env:
+      BACKEND: ${{ matrix.backend }}
+      BASE: 32c35f9e6c18bb722b05553cb106724d9c4ac6f8
+      BASE_TREE: 900ddc91a7fdf41bb4ddef2dd5e53f47cee141bc
+      PRODUCT: 58a1d1a4f035187cb8dca5fbaf87a0657de34853
+      PRODUCT_TREE: 78a51b5c9b4b94f24ae6ab36b002a5d2c94901b3
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: ${{ env.BASE }}
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: ./.github/actions/linux-deps
+      - name: Pin both inputs and private display tools
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE"
+          test "$(git rev-parse HEAD^{tree})" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          sudo apt-get install -y --no-install-recommends dbus-daemon xvfb xauth xdotool sway openbox x11-utils x11-xkb-utils xclip wtype wl-clipboard
+          echo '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' | base64 -d | gzip -dc > "$RUNNER_TEMP/product.patch"
+          echo "32afc12d25b2f03df60792d10a20319990a48a96114aeed8bb8a1640fc5ec29c  $RUNNER_TEMP/product.patch" | sha256sum -c -
+          echo 'H4sIAAAAAAACA61We2/iOBD/n0/h00mr5AghtNtu6+5WLZSTKu21iGVXKyFkuYnZRhfsbOxAVy3f/cZ2aHk43L4sRGzPwzPzmxm71Woh2o4Lqphsf8nLlOQZVVNRzEiW8vKhLYu4bWcL+i2jPGnHWcq4CgvZaDab6O5nhS8uUOvozeFxcIya5ntygi4uGkiPZQPZyZ9jUK0mjaZeTDniVKVzRkBL/C9JuWLFnGaSyLKY6/2vJStZQpJU5lTF956PHq2oHhlTKKaSSfQOjV+29fA6UUTKw4MAvT491RM/2GUI0FEUuQlvjnYJoAXjfy4/oxYyPJ1oL8/paYAON1kmZ5vGz0qFCibLTGkXPrEYY84Wnr/GBrFHnlS0UAFiPPFRyiufHzePXumzeIC6EcS5ZxYYx4JzFqsNzSuhRcoTsQCBCkmRM07sppM/plmmzR1W1g7ZtMeyzC5efPC3Za3KUHCAOS+V1xUPlnXLke1zzDeMM8HZjj16zMScoSej8wk5dBkenTzI8NSx6DGokv1aMwKOopTsSiy4x3z07nyfpB7W0DtRFGJBAArPD/NS3nueKkoG6IU2yWNRcuX79bqWP2bgx/wXzZtCwf0m+4ixo4ahZlu3GYyvqgrvzyEHh6YmME7YlMLEcxizpWzpu1JVMqpeEhuqSEEKhYuMaEKYJjoEhVAiFhnRqy0VlRybpcrbtUDrCHa3K+0Y9z+NSO9ycNm9fn89uu5/ILeD3u1V3yHyavws1KM5vUuzVH3DeCBMPwzhX3j+ZEvQ5W9uJZ5d3j1qFQQHBWyo5B1EKknBpk65ki8KmjtJOqaO7X0xN7CVxZTGDNyoekYUVlsA2C+iVrnoBq4iWuz6N6P+cB9onWBlKdwXxyfmRjh4Hf0fUKajpwHyVDoDSQOIb/r6ePeUVevv+EEdMdThz1P+hdAk8YARRU5muD3q9ADpO7RMNpcmL0kK8doGOWS8nLHCkWiOFrUfrv2QuWDrfhyNbm/qcbPYHaAmShGVyLwRLBLRQ6cTVYBMHJLbQC7r78b1XruToFRKVijCvv7hcNhK2qiGM6irJw8qgAeI+E/oLz31Q0j8DG5zjN/CdfuWnJ97LlTH9tqpuvvaYrI/P6sHib0cHOaQANkrAuyxE5dB61rXAlXre3Xqlh+OitBlBz9A7cAFUkXWv58nf4/y2tpYeQ5e28nqyYuqJy+FVpoxeMORe2ir6n71+jXBJGIKNSUJAE1yCIo0T97nc+C+38j4bqmU4B90ymL8ONACDMp8aA9IlmcvovAGlAp1Rzfkff/vEdaZD5lqkv6s8R8YJl5mNgwAAA==' | base64 -d | gzip -dc > "$RUNNER_TEMP/socket.patch"
+          echo "4a76b07b710d96a6e37e571413756b0fd2ef033f2bc72066209960b663e4e8f7  $RUNNER_TEMP/socket.patch" | sha256sum -c -
+          echo 'H4sIAAAAAAACA6XPPU7FMBAE4D6n2AsQ+T8xekJcggN49214Fokd2WsEtycFBT3lTPFpRhozLGvyGj1FdBjdZlzikNAGVMokfzcUXVQa7XSmxkXAGrJ+ixxIr4iLMai895ZQq7AYd4/kEoVtndKQR23QJbWeC+lFrXD7m15H59bnUhuf+/f8nuUxcKZ6vIBe4qpMMMrDk/JKTVd7ZBH+l3eNdb/etOcyvp7hrTOUJPmTAYdILSD54Es9zg5Sgeq4PtOe6aNPPyGU2FAwAQAA' | base64 -d | gzip -dc > "$RUNNER_TEMP/exact-commit"
+          echo "52dc255597e933c19fe3e476dc90676b67ac27fe98e2c27d176503d6f85a5fa2  $RUNNER_TEMP/exact-commit" | sha256sum -c -
+      - name: Materialize and verify exact candidate commit
+        run: |
+          set -euo pipefail
+          git apply --index "$RUNNER_TEMP/product.patch"
+          test "$(git write-tree)" = "$PRODUCT_TREE"
+          test "$(git hash-object -t commit -w "$RUNNER_TEMP/exact-commit")" = "$PRODUCT"
+          test "$(git rev-parse "$PRODUCT^")" = "$BASE"
+          git checkout --detach "$PRODUCT"
+          test -z "$(git status --porcelain)"
+          git diff --check "$BASE"...HEAD
+          ./script/release-notes check
+      - name: Bind this single test-line correction to both real native window results
+        run: |
+          set -euo pipefail
+          f=crates/gpui_platform_linux/src/linux/platform.rs
+          python3 - "$f" "$RUNNER_TEMP/previous-helper" <<'PYPROOF'
+          from pathlib import Path
+          import sys
+          path,out=map(Path,sys.argv[1:])
+          before,test=path.read_bytes().split(b'\n#[cfg(test)]\nmod tests {',1)
+          new=b'        let point = Point::new(px(0.), px(0.));'
+          old=b'        let point = point(px(0.), px(0.));'
+          assert test.count(new)==1
+          out.write_bytes(before+b'\n#[cfg(test)]\nmod tests {'+test.replace(new,old))
+          PYPROOF
+          oldblob=$(git hash-object -w "$RUNNER_TEMP/previous-helper")
+          test "$oldblob" = 3e4d6038b86c78ad5f57388d96d876f2212e12bd
+          previous=$( ( export GIT_INDEX_FILE="$RUNNER_TEMP/old-index"; git read-tree HEAD; git update-index --cacheinfo 100644,"$oldblob","$f"; git write-tree ) )
+          test "$previous" = f0728dc933c14c47448cb7ba50e3f98717740797
+          case "$BACKEND" in x11) red=158555350641; green=158559209602;; wayland) red=158555351089; green=158559209145;; *) exit 2;; esac
+          printf 'Native evidence: [baseline window and clock](https://github.com/starsinc1708/gpui/actions/runs/51324369075/job/%s) and [candidate window and clock](https://github.com/starsinc1708/gpui/actions/runs/51325499322/job/%s). At 701 ms, counts [1,1,2,2] became [1,1,1,1]. Previous candidate jobs failed later compiling this test helper; neither run is claimed as entirely successful. Undoing only that test line reproduces the exact previously exercised tree.\n' "$red" "$green" >> "$GITHUB_STEP_SUMMARY"
+      - name: Isolated backend build and full nonignored Linux backend suite
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain)"
+          test "$(git rev-parse HEAD^{tree})" = "$PRODUCT_TREE"
+          cargo check --locked -p gpui_platform --no-default-features --features "$BACKEND"
+          dbus-run-session -- cargo test --locked -p gpui_platform_linux --no-default-features --features "$BACKEND" --lib 2>&1 | tee "$RUNNER_TEMP/backend.log"
+          grep -Fxq 'test linux::platform::tests::click_intervals_cross_the_native_timestamp_wrap ... ok' "$RUNNER_TEMP/backend.log"
+          grep -Fxq 'test linux::platform::tests::changing_windows_starts_a_new_click_sequence ... ok' "$RUNNER_TEMP/backend.log"
+          grep -Fq 'test result: ok.' "$RUNNER_TEMP/backend.log"
+      - name: Repeat five native wire intervals on the candidate
+        if: matrix.backend == 'wayland'
+        run: |
+          set -euo pipefail
+          f=crates/gpui_platform_linux/src/linux/wayland/client.rs
+          git apply "$RUNNER_TEMP/socket.patch"
+          trap 'git restore --worktree -- "$f"' EXIT
+          test "$(git diff --name-only)" = "$f"
+          name=linux::wayland::client::tests::native_click_intervals_survive_queued_dispatch
+          cargo test --locked -p gpui_platform_linux --no-default-features --features wayland --lib "$name" -- --exact 2>&1 | tee "$RUNNER_TEMP/socket.log"
+          grep -Fxq "test $name ... ok" "$RUNNER_TEMP/socket.log"
+      - name: Run stock native window and lifecycle suites; compare with clean upstream on failure
+        run: |
+          set -euo pipefail
+          run_stock() {
+            local side="$1" rc=0
+            timeout 15m dbus-run-session -- bash .github/scripts/linux-window-tests.sh "$BACKEND" > "$RUNNER_TEMP/$side.stock" 2>&1 || rc=$?
+            echo "::group::Stock $side $BACKEND (exit=$rc)"
+            cat "$RUNNER_TEMP/$side.stock"
+            echo "::endgroup::"
+            return "$rc"
+          }
+          if run_stock candidate; then exit 0; fi
+          git checkout --detach "$BASE"
+          test "$(git rev-parse HEAD^{tree})" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          base_rc=0; run_stock baseline || base_rc=$?
+          git checkout --detach "$PRODUCT"
+          echo "::error::Stock $BACKEND candidate suite failed; baseline exit=$base_rc. See both logs. No display failure is treated as a successful test."
+          exit 1
