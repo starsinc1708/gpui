@@ -1,0 +1,116 @@
+name: Linux native click timing - verified baseline to exact candidate
+on:
+  push:
+    branches: [validation/native-click-green-32c35f9e]
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/native-click-green-32c35f9e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [x11, wayland]
+    env:
+      BACKEND: ${{ matrix.backend }}
+      BASE: 32c35f9e6c18bb722b05553cb106724d9c4ac6f8
+      BASE_TREE: 900ddc91a7fdf41bb4ddef2dd5e53f47cee141bc
+      PRODUCT: d90b91091174c4251fa6a7a6df6a26b2a2e71870
+      PRODUCT_TREE: f0728dc933c14c47448cb7ba50e3f98717740797
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: ${{ env.BASE }}
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: ./.github/actions/linux-deps
+      - name: Pin both inputs and private display tools
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE"
+          test "$(git rev-parse HEAD^{tree})" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          sudo apt-get install -y --no-install-recommends dbus-daemon xvfb xauth xdotool python3-xlib python3-pil sway openbox jq grim x11-utils x11-xkb-utils xclip wtype wl-clipboard
+          echo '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' | base64 -d | gzip -dc > "$RUNNER_TEMP/product.patch"
+          echo "562d540a8464eb0c712afe8615a5bf167b820e7ddcc08badd3ee7bb2868ed387  $RUNNER_TEMP/product.patch" | sha256sum -c -
+          echo 'H4sIAAAAAAACA61We2/iOBD/n0/h00mr5AghtNtu6+5WLZSTKu21iGVXKyFkuYnZRhfsbOxAVy3f/cZ2aHk43L4sRGzPwzPzmxm71Woh2o4Lqphsf8nLlOQZVVNRzEiW8vKhLYu4bWcL+i2jPGnHWcq4CgvZaDab6O5nhS8uUOvozeFxcIya5ntygi4uGkiPZQPZyZ9jUK0mjaZeTDniVKVzRkBL/C9JuWLFnGaSyLKY6/2vJStZQpJU5lTF956PHq2oHhlTKKaSSfQOjV+29fA6UUTKw4MAvT491RM/2GUI0FEUuQlvjnYJoAXjfy4/oxYyPJ1oL8/paYAON1kmZ5vGz0qFCibLTGkXPrEYY84Wnr/GBrFHnlS0UAFiPPFRyiufHzePXumzeIC6EcS5ZxYYx4JzFqsNzSuhRcoTsQCBCkmRM07sppM/plmmzR1W1g7ZtMeyzC5efPC3Za3KUHCAOS+V1xUPlnXLke1zzDeMM8HZjj16zMScoSej8wk5dBkenTzI8NSx6DGokv1aMwKOopTsSiy4x3z07nyfpB7W0DtRFGJBAArPD/NS3nueKkoG6IU2yWNRcuX79bqWP2bgx/wXzZtCwf0m+4ixo4ahZlu3GYyvqgrvzyEHh6YmME7YlMLEcxizpWzpu1JVMqpeEhuqSEEKhYuMaEKYJjoEhVAiFhnRqy0VlRybpcrbtUDrCHa3K+0Y9z+NSO9ycNm9fn89uu5/ILeD3u1V3yHyavws1KM5vUuzVH3DeCBMPwzhX3j+ZEvQ5W9uJZ5d3j1qFQQHBWyo5B1EKknBpk65ki8KmjtJOqaO7X0xN7CVxZTGDNyoekYUVlsA2C+iVrnoBq4iWuz6N6P+cB9onWBlKdwXxyfmRjh4Hf0fUKajpwHyVDoDSQOIb/r6ePeUVevv+EEdMdThz1P+hdAk8YARRU5muD3q9ADpO7RMNpcmL0kK8doGOWS8nLHCkWiOFrUfrv2QuWDrfhyNbm/qcbPYHaAmShGVyLwRLBLRQ6cTVYBMHJLbQC7r78b1XruToFRKVijCvv7hcNhK2qiGM6irJw8qgAeI+E/oLz31Q0j8DG5zjN/CdfuWnJ97LlTH9tqpuvvaYrI/P6sHib0cHOaQANkrAuyxE5dB61rXAlXre3Xqlh+OitBlBz9A7cAFUkXWv58nf4/y2tpYeQ5e28nqyYuqJy+FVpoxeMORe2ir6n71+jXBJGIKNSUJAE1yCIo0T97nc+C+38j4bqmU4B90ymL8ONACDMp8aA9IlmcvovAGlAp1Rzfkff/vEdaZD5lqkv6s8R8YJl5mNgwAAA==' | base64 -d | gzip -dc > "$RUNNER_TEMP/socket.patch"
+          echo "4a76b07b710d96a6e37e571413756b0fd2ef033f2bc72066209960b663e4e8f7  $RUNNER_TEMP/socket.patch" | sha256sum -c -
+          echo 'H4sIAAAAAAACA6XPO07FMBCF4T6rmA0QjV8ZG10hNsEC7LkO1yKJI3uMYPekoKCnPH/xSUdazrAiaX/nYAwry5as9ZwoRYfZrMGTIrJIgaYztnwIGM3GrSEvrHxKpHVC55zhpHAhbe+BbeRl9VMc8qgNusTWy8GK0MPt73odPbc+H7Xlc/ue34s8Rpq57i+gKHjUi0YHT+gQp6vuRST/zyPUv960lWN8PcNbz3BEKZ8Z0hCpB0jZ86XuZwepwHVcn3kr/NGnH2wALjwwAQAA' | base64 -d | gzip -dc > "$RUNNER_TEMP/exact-commit"
+          echo "f65d93f89c9f014fdb502d8bee7ef20d4a5b453662f19f33c4664c60e4aafbc7  $RUNNER_TEMP/exact-commit" | sha256sum -c -
+          echo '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' | base64 -d | gzip -dc > "$RUNNER_TEMP/click-demo.rs"
+          echo "e100fa6b61daa4a6e163f4d7919190ef21d296ce502f7817640153bb0fb8d106  $RUNNER_TEMP/click-demo.rs" | sha256sum -c -
+          echo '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' | base64 -d | gzip -dc > "$RUNNER_TEMP/drive-clicks.py"
+          echo "1e89f3d927569de16780c79fc0331cc1f001e636373289b530cd6df44951bb73  $RUNNER_TEMP/drive-clicks.py" | sha256sum -c -
+          echo 'H4sIAAAAAAACA4VSTW/bMAy9+1dwRgAnB9lut8N68IBsyaFYlxVNhq2nQJZoV40sefrIXKA/vnSSFsEwYAdD4nvk0zNJjwEYRmAWetVjw5VO9ui8sqaaXCTReEpYXK9vb+b38HN+fzNfLbbr71++Ljdv4Su9JmCkkqYSjgf0RdtHVeDAu15T9IBa2+0f67TMnU9aFUCqpgHGcFCBCSuR7pBOmjQRPZ13P1ar5d12s/x2WwitxI5J7CzVpsek4HgP2ajj0AfrxnKS3wWHb0oZLH9dbxLBXWuhjkpLYrQVO6RLD6PDg4GDRzizSGiH3vMWWWNdx0P16K1hDo1Ex6TirbE+KOHh0z+tHl7MxxqdJjhgNZk+/gbmIPOoUYRp7pATW1WpsF2vNKlyF1TDRUiBGwl5IAkMueEdUtaZtyM/fU3YKSOf6cNhmp7+JJ3Njhr0soiB1xrfVSZqPXs+g7L/Op8lNEdakYEyqY56rjq0McBV6UHW0TMXDfPUKNqYsefDvqlHDBgH5iFjXtA0DJRwcfmxHK7Kcrj8AMxYrXwgPNCkKaIBYsigiN4VtTJF/xQerHkPLP5lUTq1R3Yw6vP+adyEz3Nax9UiPVmk47TBafICYed4gN8CAAA=' | base64 -d | gzip -dc > "$RUNNER_TEMP/native.sh"
+          echo "553bf3cd23ab5230991662fa8384dfb5aeceeb671f7b2b8e2767b54c8230692d  $RUNNER_TEMP/native.sh" | sha256sum -c -
+      - name: Reference the unchanged baseline and original native windows, clocks and captures
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^{tree})" = "$BASE_TREE"
+          # Both earlier jobs stopped at release-note lint, AFTER recording the full baseline RED.
+          case "$BACKEND" in x11) job=158555350641;; wayland) job=158555351089;; *) exit 2;; esac
+          printf 'Baseline `%s`: [actual %s XTEST input](https://github.com/starsinc1708/gpui/actions/runs/51324369075/job/%s); after >=701 ms, counts [1,1,2,2] rather than [1,1,1,1]. Same probe, native window and capture in this job.\n' "$BASE" "$BACKEND" "$job" >> "$GITHUB_STEP_SUMMARY"
+      - name: Materialize and verify exact candidate commit
+        run: |
+          set -euo pipefail
+          git apply --index "$RUNNER_TEMP/product.patch"
+          test "$(git write-tree)" = "$PRODUCT_TREE"
+          test "$(git hash-object -t commit -w "$RUNNER_TEMP/exact-commit")" = "$PRODUCT"
+          test "$(git rev-parse "$PRODUCT^")" = "$BASE"
+          git checkout --detach "$PRODUCT"
+          test -z "$(git status --porcelain)"
+          git diff --check "$BASE"...HEAD
+          ./script/release-notes check
+      - name: Confirm real display GREEN and capture the colors for single vs double click
+        run: |
+          set -euo pipefail
+          bash "$RUNNER_TEMP/native.sh" candidate
+          test -z "$(git status --porcelain)"
+      - name: Repeat five native wire intervals on the candidate
+        if: matrix.backend == 'wayland'
+        run: |
+          set -euo pipefail
+          f=crates/gpui_platform_linux/src/linux/wayland/client.rs
+          git apply "$RUNNER_TEMP/socket.patch"
+          trap 'git restore --worktree -- "$f"' EXIT
+          test "$(git diff --name-only)" = "$f"
+          name=linux::wayland::client::tests::native_click_intervals_survive_queued_dispatch
+          cargo test --locked -p gpui_platform_linux --no-default-features --features wayland --lib "$name" -- --exact 2>&1 | tee "$RUNNER_TEMP/socket.log"
+          grep -Fxq "test $name ... ok" "$RUNNER_TEMP/socket.log"
+      - name: Isolated backend build and full nonignored Linux backend suite
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain)"
+          test "$(git rev-parse HEAD^{tree})" = "$PRODUCT_TREE"
+          cargo check --locked -p gpui_platform --no-default-features --features "$BACKEND"
+          dbus-run-session -- cargo test --locked -p gpui_platform_linux --no-default-features --features "$BACKEND" --lib 2>&1 | tee "$RUNNER_TEMP/backend.log"
+          grep -Fxq 'test linux::platform::tests::click_intervals_cross_the_native_timestamp_wrap ... ok' "$RUNNER_TEMP/backend.log"
+          grep -Fxq 'test linux::platform::tests::changing_windows_starts_a_new_click_sequence ... ok' "$RUNNER_TEMP/backend.log"
+          grep -Fq 'test result: ok.' "$RUNNER_TEMP/backend.log"
+      - name: Run stock native window and lifecycle suites; compare with clean upstream on failure
+        run: |
+          set -euo pipefail
+          run_stock() {
+            local side="$1" rc=0
+            timeout 15m dbus-run-session -- bash .github/scripts/linux-window-tests.sh "$BACKEND" > "$RUNNER_TEMP/$side.stock" 2>&1 || rc=$?
+            echo "::group::Stock $side $BACKEND (exit=$rc)"
+            cat "$RUNNER_TEMP/$side.stock"
+            echo "::endgroup::"
+            return "$rc"
+          }
+          if run_stock candidate; then exit 0; fi
+          git checkout --detach "$BASE"
+          test "$(git rev-parse HEAD^{tree})" = "$BASE_TREE"
+          test -z "$(git status --porcelain)"
+          base_rc=0; run_stock baseline || base_rc=$?
+          git checkout --detach "$PRODUCT"
+          echo "::error::Stock $BACKEND candidate suite failed; baseline exit=$base_rc. See both logs. No display failure is treated as a successful test."
+          exit 1
