@@ -1,0 +1,132 @@
+name: Verify rendered InteractiveText tooltips (public fork only)
+on:
+  push:
+    branches: [validation/tooltip-content-change-7fee7bf9]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'starsinc1708/gpui' && github.event.repository.private == false && github.ref == 'refs/heads/validation/tooltip-content-change-7fee7bf9'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out unchanged upstream
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TelegramMessenger/gpui
+          ref: 7fee7bf9ffcc04a83c23eab41a2edd64bbe830bf
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify the base and apply only the shipping regression to it
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 7fee7bf9ffcc04a83c23eab41a2edd64bbe830bf
+          test "$(git rev-parse HEAD^{tree})" = 679515a1cdb25266a95784d411d4863befaec34f
+          echo 'H4sIAAAAAAACA7VX227jNhB991ewKbCRYFm2bMm3ZL272OzDAkUfkmD7kAaCLqOYiCypIhUnrf3vHV4cy4qcpC3KF0vmcObMOcMhFdMkIb3eHeUk6EdlwIH174qK9lkZ9SGFFWSc9Tk8crtkJHzTpEOzGB5JDPHIc73RLPHi0BsMnek49sCdhrNxHM7c4SwejEJwItt23cidjpLpeOK43jAMh24QDuIIxtNw6LmTQTCdesloBsQZDMau2+n1eu9A2ul2u+9B+/kz6Y3Gs6E1Jl3568wI/rfKY4ILOSN/dUiHiPHzjXQ2n4v/b9V/SUZoxqEMIk4fwBdOfZ7nKaeFHy2D7A6Yv15C5vOlnl3lD8CM6HFOPqwqTq7R15ei+JpnYtbEaF2iR7SE6P7ZW5BgGOWihCINIpkHOrLISaDH71mE48QiM/NM+dl2uuqhAb77FvhaDD/gEj4LVuCHTxx8qfD/kMMzfu8FfsT6Ll+10O3wrL1FbR2anjIecBoRxsuaDTwWEHGIVc5zUjH6J+h5kenOjvCnAshFGayza1ow8pFcRueXkHyFND3/AdE5VkO5WCzOdtUkBoaqIgRIC/QkC3EymMpCnAwda3KkDusrFRk/KKzrWKRFXpURHM1LjLCiaczmAqmEKXNbLKxDR2nwlFdI0DWS94t8bhjEIun5Pvfa9FZn5XiWM5RpzSzHfZHXbtBVkZJLQKZLkuTla+lhPZTS0JAaM0gTi/ha8d9QrHy9f9elryvg/AqNFybpLVTA7xnPv6m20Iwi8weuyURRRRxbvZ0dkrkzVaTuTNWbHaV5BgYWdat3AQoXXPGnFGJB83yewdpQYdoWSddKF1wnO5l6M8w3QkmtduDkyysLYvogHC4xBePlrBjf9+1jj/skpdk9w10su4GtN6whGh/ZyG2Eyli4PzdId48cGQKt2DPoHavho5bgRq637VtbzDGEl2EQw/zUosbrnuw74Ib2Zn76B+60pAyX60fhySRd4rSR2Mb+W8TvxlW+AuyOtmB1429Uo9jnYmmHW9PGPp4bptnuamtaeh+OBnofuuO2fdg5QGs84L4TOpkIGVEEceyv5c7yxQwiQh037+lBurmHOE6O9qD5PIYkqFLk8s0OdNy22YzaLbd11mWuKoZmFBM+9CrytUsIBAF8KQ+sjWIHCZA86Q24E9VSSw6ENptBi1wev8iuXlzkjHKaZz42P33IeqZdZesyKGSFyRVG8Wg4NoZQv2atVgPGoOQ+/PGTTkj3KuVMut3FMHR09CPLzDuAh3IzuqpS7Jt4Y6kYyHvLbo1FfsWMLHKhqK1x3PABjxBVPC+NRmViLT0EGeJCaqJ7g/EYLyZ0hT36osJejfDm86TMV/6KpillhjcYCNeqiN2RNRU1PHYsZ3D0LMHoVREjfmOz1seB6DjqWQqDMop2CUEpnurIazQqBXlwjwKixkzUkSLsw2l4Klft6T/o/6/WjJw8PBzqOgpHNEOdgtR/dljvNjWw0pVOtRakpb1Ky+ejrHlrbLS8Q+PaVanRr0R7yjlNng5AbRuFUFaZX2Wcpn4RlPcQG89qeiO86KCak5HlTI+qKYaWroSkBLZ80TiPKtuA1bZZWlJ/Vbl3by6z0e5k5RzeKc29xTtq0CI3p9Hp7ZE86iViNStIHVDd/cJ+n3whkkxVW/rWVWXqyyUmkbgw4a1oVTFOUOVdGRD8HEAiGA1TfFb93977fVGR+rSvlUod/5Hy6P6HnfwvudF31vbvvb8Bri1VdigPAAA=' | base64 -d | gzip -dc > "$RUNNER_TEMP/test.patch"
+          echo 'a49ce1070b2be13fbe76ce4e8425e93a738e67e88a15aebaa5f9d8693069da14  '"$RUNNER_TEMP/test.patch" | sha256sum -c -
+          git apply --index "$RUNNER_TEMP/test.patch"
+          test "$(git write-tree)" = 36e9d3ab72b9f23e8b15b879b816dc7d0050e7cc
+      - uses: ./.github/actions/linux-deps
+      - name: Confirm prior moving-index control passes and same-index regression fails on this base
+        run: |
+          set -euo pipefail
+          args=(--locked -p gpui --features test-support --lib)
+          cargo test "${args[@]}" -- --list > "$RUNNER_TEMP/tests"
+          find_test() { grep -E "::${1}: test$" "$RUNNER_TEMP/tests" | sed 's/: test$//'; }
+          old=$(find_test interactive_text_tooltip_changes_when_the_text_moves)
+          new=$(find_test interactive_text_tooltip_replacement_at_the_same_byte_index)
+          [[ "$old" != *$'\n'* && "$new" != *$'\n'* && -n "$old" && -n "$new" ]]
+          cargo test "${args[@]}" "$old" -- --exact 2>&1 | tee "$RUNNER_TEMP/control.log"
+          grep -Fxq "test $old ... ok" "$RUNNER_TEMP/control.log"
+          rc=0; cargo test "${args[@]}" "$new" -- --exact > "$RUNNER_TEMP/red.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/red.log"; test "$rc" = 101
+          grep -Fxq "test $new ... FAILED" "$RUNNER_TEMP/red.log"
+          grep -Fq "left: ['b']" "$RUNNER_TEMP/red.log"; grep -Fq "right: ['c']" "$RUNNER_TEMP/red.log"
+      - name: Apply exact product patch and run targeted lifecycle and full stock GPUI library tests
+        run: |
+          set -euo pipefail
+          git apply -R --index "$RUNNER_TEMP/test.patch"
+          test "$(git write-tree)" = 679515a1cdb25266a95784d411d4863befaec34f
+          echo 'H4sIAAAAAAACA7VYbXPiNhD+zq/Q5WYSMxiDAQMmL3eZu37oTKftXNLrhzTjsy05aGJs15IJacl/7+rFYBxDaG/qDwm2tKvdZ3eflYRpFKFu94Fy5PfC3OeE9R6ygvZYHvZITBYk4azHyYpbOUPBm1NaNMFkhTDBQ2fkDN3IwYHTH9jTMXbIaBq4Yxy4o4GL+8OA2KFlTezBoD+MpiN3bIejfjTo2647nATBxHecoR0Nh5NwHDkE2f3+eDRqdbvdIyxtdTqdY6z9+BF1bWc4NseoI/9PEHxiPC9Cjn5MOMn9kNMluYX5v6ZUfLjhoBP93UIt9P4OkxxGjc8k8ouYt+9be2Rv0zTmNCtlOwiezBf6sCdsmaGbuZ8TfMNzmjyYLTGOlLjHlewMfQkvvpDoE4nji18yTtPk4lotoCZcXV1pwThNHrwsJ4yVwp7SJXVIBQF838zv9Xrodk6QsAT5CUaUMzSnPEhXKMrTBeIwGAsoOQK10nALXSOtHFGGwjkJHwmW0kFBY66gdUdDcwrQuqORaQ8EtnSRxegHFQcUpXkdKYHsvueleeilfQ7R6DYNaccSoXiRFozA3yVBYbrIAG6G/AfwBbzictITktlrNeuikRTGnppEmcfSBTHaZTz3rB08Q8hVVYR+AvnhP8vlmL8g6GlOEoShBkku8JABAIBjPwTjKLeaNcdExmFJwSN0iRZkMZtpKeN0UfAyMFY1xUzESBxZMvPlnxDSBMwH8PYusqSMBjGR8l4495MHCPGlVqQzi+ItFM2axHN6it49AQrpkxX7jAOGWcG9J19kaBHO3xDdOPvusubFHuP3xmq9bnbqQNYJIHZLESDY/VBieX5YiygMXFGy836EDg0gJpAuRrgyVTKv1WcThas1+CHqbjh2B4LS4P/EtF1Rd4sUI1HATFGXeN7fSX6czcT3e/UtShDdFqTCqIy0wop5Imk9SGE1KmxgYM0MydS7BV3XWfYpTcToTnFIjtgyUgTLKBU6dwUlSLdOfP38kYTwnJjILbP0pdVRP2rGd94yvrKG53NpvqhAT5SnypL/wYeN/c4r+8HWo3RVlm42z9zOqMjB1DOgGk5D0ZEqc8gqIyEvK2OGCkb/Inq8XS0D/pwR9Dn3n5JbmgmaqbSfryS8gGzIoeWcl9kkHt38QKBMxEl/KhNxMtC9tSEPq5IKjK8UuLhWkiwt8pDs9Us8sp7YtslJ3zZdblOJ/nNaAECi2/wkf9cmYOH0bOt7ZfhFe2U7op2BW0Poa6NXfm1oSDS7LwSQzmWvO+Ae5EMuJyoGFyxnIk9H/Hdd4eW7Tn2dARc3MPmqjbpXakHoqGnZYRt4TTCRArOkcvXWQKUb0mLlVPV2gKuEiGxjl+iGP8cEC5hnM2iuhlqmSUiqVnEBOUnu6s1ov7GUjFVpnHw5IIDpUiicgwtGM8vWNiPK7pOYJo8MqliyQdn4DEW+sowgMiX9dg81AFEzoB2y4VKH4E41KOveEmMMzBN7FaP94Xx/Q2zWZD0Qbmht7Q//Qp0OKQNx/VNoaqMOst9qaCX6bwFfPjeiCYcrS6C69taKKLa+mFrhS9sCHk9hb7Jvw2fqOhz2dR06dlMdtnasNZZQdyJObTAZrPAx9lTv9MQIWARxXB/DQZrcA3hO9nLQbIbVscBov8lA++fWyah55ksVdemrWkMjCg7vahX+WjnxBQB8LhvWWqEDAEicdAGWQTWVyE6g2/VFM3VCAnS1cJYyKg4qHpCfbrJO2yqSp9zPZIZJCSNbGbYFS6j/1Q2pzxjJuUf+fKcd0lyllEm15RqGXh30yDRzdsyDcDO6KMQhxpMHAblvKWVM9DN4ZCJ9jqtgXNNBViQseJobtcyEXFr6CdgF0ISPBuMYNiZ0ARz9uQCuBvNmM3GS8hY0jikznH5fqFZJrM5Iw8l4bNr9vb0EVi8yDPYbOxu+ck8IgYEwCrokvtgc7lhegVFFkPuPEEC5FTdKwE7PgjMptYV/h/8P5owc3G0O1TgKRTSBOPmxt1FYZZuKsVKVdrWySAO9ypmbVlbfNdYob3dyZatU4ytBTymn0fOOUS+1RMiLxCsSTmMPDpJw8DU20XSGsNGBaE6mpj3dG83Kdj4nERxF56+Ic29ka2Y1FUuD6wcjd3RxtWt0JzNnd09ZOcodkYMmujsLz+73+FFNEbOeQapBdbaCcOK+RhJMlVt611Uk5SkvFBsm2BUtCjjzQ5TLNJAHcn0u3Byet3pfZaTu9pVUqdq/Jz0631HJ/xGb8tak8byHq1d/OYHVgBXBH8J6EV0R3Kucpbpi69PVyHQ1alh+tRYYBd8n3xJXLxGNxe0M3tz0qTuT/pGPZbmjAXEnQRA5ke2OCXam0ODHZDIl02DoBmPfJQ4ZT6fyCrGHybKXFHGsbwq/z35R+X2zjzo2FHyrI+4bZ+g3GWPkJyjNSIK+1faW3zbXZ/ISiJf3bwFJiM/n8kPZUPXJG/l8e3W0vVeyWv8AiRzoo8YVAAA=' | base64 -d | gzip -dc > "$RUNNER_TEMP/candidate.patch"
+          echo '2e00745b32dd6a179bd2d26b90c3e160368c77dde762d5f4dbab054944cafa78  '"$RUNNER_TEMP/candidate.patch" | sha256sum -c -
+          git apply --index "$RUNNER_TEMP/candidate.patch"
+          test "$(git write-tree)" = 274837e479d4174c53ad104d4cc019bfc016e157
+          git diff --cached --check
+          ./script/release-notes check
+          args=(--locked -p gpui --features test-support --lib)
+          cargo test "${args[@]}" interactive_text_tooltip 2>&1 | tee "$RUNNER_TEMP/lifecycle.log"
+          grep -Eq '^test result: ok\. [1-9][0-9]* passed; 0 failed;' "$RUNNER_TEMP/lifecycle.log"
+          for name in interactive_text_tooltip_changes_when_the_text_moves interactive_text_tooltip_replacement_at_the_same_byte_index interactive_text_tooltip_hides_after_a_key_press interactive_text_tooltip_is_not_shown_over_an_element_that_covers_it; do
+            grep -Eq "::${name} \.\.\. ok$" "$RUNNER_TEMP/lifecycle.log"
+          done
+          cargo test "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/full.log"
+          grep -Eq '^test result: ok\. [1-9][0-9]{3,} passed; 0 failed;' "$RUNNER_TEMP/full.log"
+      - name: Build a test-only variant of the stock hello_world example using public APIs
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends dbus-daemon xvfb xauth xdotool imagemagick python3-pil fonts-dejavu-core
+          echo 'H4sIAAAAAAACA61W33PiNhB+56/Y80NiF+MQcrkmpsnlLmTaTO8mmXA/XjrjEbZM1BOWx5bBNPC/dyWZADYkbad6AMva/SR9u/utO50OkKMwI5LmR+O0YEe0JJOU4+yRci6Cmch45GV5q91uw+gfWV5dQeete/wztN+6J+dwddWCiYigMg/yIk1FJvstaEGRU1BYvv/U6gCOD2nqwkdRJFHuwrVIJC2lC8NHktFoKDOWjF34zpJIzFb/K2Mzu0slEwlOIzZ1Ic0oLyLq+z/hc+m22vu3uMX/jISSTekXs6eccxqZ5/++o9oQsvHIhZz9RXG+7K9vHaScyFhkE98nacpZSBSUJiaXWRFK+E0x+10RCxVB6rT+NiHmWmbh4DCXiBIqALUbYrUrrC8stUP0c/qtNsNIwANNIpoBHkCt4QYaJ04g0wv2waSQkFMeuxAgspqtiFjNK/p+GaLVpQOdS9DISKa44XRCE7mCVYNTCaHguN8FsFhDe124uIDD0SE8Qbc8P+uScARLoBwpUm+68ah7/k6x9oyCPNuONxrbSKut4RzHU6cI9ES/7paxHriS2mlpH/c8x1lDqOGFj4xHtqKfyDe29Y3lbMQpSCG4ZKkPT0vLrc648l222shonbxmkHZzONPk1ZkMy3/N5U74/w19FalcFFlIMVSaA+Xc3zZQr3B5XSi+n9CZbfycmjEnc1Eoc+XlmRmGMeQiofamsbmHJ5IgUTGNMzKh9kRMKSwCvNBi85hqYCIp/KFAs9TBDQy2l4qcqXIKMEQBYtLSPnXqzmrQFKtI8gRz4Nf7r7fB9d3dwwCjbxIgPun5fpyJiZ16JZ6XMm47QHJgJz1ow7HbBFyPTed507m3ee8qv54f6wSytUDhJWtyZZi3DPV4akUyFoVJ5Yo9zQEy6EJYNljUpYnigJBUladB8sZU2trP85z3njLIMWgqMLbzvnb4Oo8fv95+GoD2vnjSf0u9xcXT80ZLq86ADmNYeuo6Cwz2SrS0OVYz7iDszVJWPMGWNLS2QuDFHCO/66WSC1xQ3ap35mK3Ou26Z7pbbZmORIaVtqUtXRxKW2qWWoNKbu98v0ubjFjsEyQtKy5m4ZuVDumo7pYx674YYQMBxXw9OVad19rtavQ0Rn0IYjJhfG5bA/on+VbAkCQ5fBaJsJzKdiMJG9c3Fq1GEewISj04KgbvztxzaJ8fu71eIwhrXQhGuvn6JlE2+7HvmxmNbGPjOG4TxfMGNCYFx4qJzEP9bEt3OyyL54Lp1ME28rTZA+rD9GdL21hVHtfEYzGrZHtHgW5IY05l1UsCySSnpt5WjQu0YmKl0fBHo7w2T91oDes7XO7cvnLOUzJLbJLPkxCMsshHlu899FZLYeOEcCUvMvJ9mkx9f0qyQOSVZAw/3/1+Ezzc3H/6cH2DSVcks4yk9q5b7IdNiXz0/Xv9qy56YJZfAplh6lJ4Yww9WrJcos69dJuKixEJf4wzlW4BLWlYSKxx1F02wd6sD6MefX9QZPrTzjSDAIuMs9w+xe8Kj8wIky8cbbl/SdHuFWmEX+QomS4spozOXo2DGsrQq9q3RXD8kYQ4rP7LbnWFrwI1sJz+q0wlQrJ4/mIol68GHC0iKkn4uNdisw5XJWcuOMJhqQ/iJmhDAJ6fndbfSgv7CiENAAA=' | base64 -d | gzip -dc > "$RUNNER_TEMP/example.patch"
+          echo 'f2ae840316aae37e3d1052043a3506270d3da4c11fbbe9cf896898e96f542102  '"$RUNNER_TEMP/example.patch" | sha256sum -c -
+          git apply "$RUNNER_TEMP/example.patch"
+          test "$(git diff --name-only)" = crates/gpui/examples/hello_world.rs
+          cargo build --locked -p gpui --example hello_world --message-format=json-render-diagnostics > "$RUNNER_TEMP/example-cargo.jsonl"
+          exe=$(jq -r 'select(.reason=="compiler-artifact" and .target.name=="hello_world" and (.target.kind|index("example")) and .executable!=null)|.executable' "$RUNNER_TEMP/example-cargo.jsonl")
+          test -x "$exe"; printf '%s\n' "$exe" > "$RUNNER_TEMP/example.path"
+      - name: Hover once on private Xvfb, wait for a real purple tooltip, replace text and inspect the green tooltip at rest
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/check-pixels.py" <<'PY'
+          import base64,collections,io,os,pathlib,subprocess,sys,time
+          from PIL import Image
+          phase=sys.argv[1]
+          expected,other=((152,10,203),(15,176,150)) if phase=='before' else ((15,176,150),(152,10,203))
+          start=time.monotonic()
+          def close(c,d):
+              return all(abs(a-b)<=5 for a,b in zip(c,d))
+          while True:
+              raw=subprocess.check_output(['import','-window','root','-depth','8','png:-'],timeout=5)
+              im=Image.open(io.BytesIO(raw)).convert('RGB'); counts=collections.Counter(im.getdata())
+              hit=sum(n for c,n in counts.items() if close(c,expected)); wrong=sum(n for c,n in counts.items() if close(c,other))
+              ok=hit>300 and wrong<40
+              if ok or time.monotonic()-start>18: break
+              time.sleep(.12)
+          print('TOOLTIP_PIXELS',phase,'visible',hit,'other',wrong,'top_colors',counts.most_common(7),flush=True)
+          # Only the disposable example is on this X display. Publish a small, inspectable frame.
+          im.thumbnail((380,285)); b=io.BytesIO(); im.quantize(96).save(b,'PNG')
+          print('TOOLTIP_FRAME_'+phase+'='+base64.b64encode(b.getvalue()).decode(),flush=True)
+          if not ok: raise SystemExit('Expected tooltip pixels were not presented')
+          PY
+          cat > "$RUNNER_TEMP/example-run.sh" <<'SH'
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1 GPUI_SMOKE_REPLACE="$RUNNER_TEMP/replace-now"
+          export XDG_RUNTIME_DIR; XDG_RUNTIME_DIR=$(mktemp -d)
+          unset WAYLAND_DISPLAY WAYLAND_SOCKET
+          xdotool mousemove 3 3
+          "$(cat "$RUNNER_TEMP/example.path")" > "$RUNNER_TEMP/example.log" 2>&1 & app=$!
+          trap 'tail -100 "$RUNNER_TEMP/example.log" || true; kill "$app" 2>/dev/null || true' EXIT
+          for _ in {1..150}; do
+            line=$(grep -m1 '^GPUI_COORD [0-9]\+ [0-9]\+$' "$RUNNER_TEMP/example.log" || true)
+            wid=$(xdotool search --onlyvisible --name '^GPUI tooltip frame check$' | head -1 || true)
+            if [[ -n "$line" && -n "$wid" ]]; then break; fi
+            kill -0 "$app"; sleep .1
+          done
+          test -n "$line"; test -n "$wid"; read -r _ x y <<< "$line"
+          xdotool mousemove --window "$wid" "$x" "$y"
+          xdotool getmouselocation --shell > "$RUNNER_TEMP/initial-pointer"
+          /usr/bin/python3 "$RUNNER_TEMP/check-pixels.py" before
+          grep -Fxq 'GPUI_BUILD index=5 char=b' "$RUNNER_TEMP/example.log"
+          touch "$GPUI_SMOKE_REPLACE"
+          /usr/bin/python3 "$RUNNER_TEMP/check-pixels.py" after
+          grep -Fxq 'GPUI_REPLACED' "$RUNNER_TEMP/example.log"
+          test "$(grep -Fxc 'GPUI_BUILD index=5 char=c' "$RUNNER_TEMP/example.log")" = 1
+          xdotool getmouselocation --shell > "$RUNNER_TEMP/final-pointer"
+          diff -u "$RUNNER_TEMP/initial-pointer" "$RUNNER_TEMP/final-pointer"
+          echo 'Native X11 example: same pointer, updated source at byte 5, distinct presented tooltip pixels.'
+          SH
+          timeout 90s dbus-run-session -- xvfb-run -a -s '-screen 0 1024x768x24 -nolisten tcp -noreset' bash "$RUNNER_TEMP/example-run.sh"
